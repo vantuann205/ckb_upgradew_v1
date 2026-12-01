@@ -1,8 +1,8 @@
 # CKB Upgrade Watch
 
-![GitHub stars](https://img.shields.io/github/stars/vantuann205/escrow-templates?style=for-the-badge&logo=github)
-![GitHub forks](https://img.shields.io/github/forks/vantuann205/escrow-templates?style=for-the-badge&logo=github)
-![GitHub issues](https://img.shields.io/github/issues/vantuann205/escrow-templates?style=for-the-badge)
+![GitHub stars](https://img.shields.io/github/stars/vantuann205/ckb_upgradew_v1?style=for-the-badge&logo=github)
+![GitHub forks](https://img.shields.io/github/forks/vantuann205/ckb_upgradew_v1?style=for-the-badge&logo=github)
+![GitHub issues](https://img.shields.io/github/issues/vantuann205/ckb_upgradew_v1?style=for-the-badge)
 ![Astro](https://img.shields.io/badge/Astro-7.x-BC52EE?style=for-the-badge&logo=astro&logoColor=white)
 ![Node.js](https://img.shields.io/badge/Node.js-22.23.4%2B-339933?style=for-the-badge&logo=nodedotjs&logoColor=white)
 
