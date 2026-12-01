@@ -9,6 +9,9 @@ import {
 import { checkCkbScript as checkBrowserScript, sampleImmutableScript, sampleTypeScript } from '../src/upgrade-watch.ts'
 import { mergeSaved, normalizeSaved, parseShare, shareUrl } from '../src/watch-v2.ts'
 import { cachedLookup, guardRequest } from '../src/server/request-guard.ts'
+import { describeVmReference } from '../src/shared/vm-semantics.ts'
+import { lookupKnownScript } from '../src/shared/known-scripts.ts'
+import { matchPublishedBinary } from '../src/shared/binary-catalog.ts'
 
 const type = checkBrowserScript(sampleTypeScript)
 assert.equal(type.typeHashReference, true)
@@ -172,5 +175,27 @@ assert.equal(addressPages, 5)
 assert.equal(truncatedScan.returned_cell_count, 500)
 assert.equal(truncatedScan.truncated, true)
 await assert.rejects(scanAddress({ address: 'invalid', network: 'mainnet' }, fakeFetch), InspectError)
+
+assert.equal(describeVmReference('data').vm_version, 'CKB-VM v0')
+assert.equal(describeVmReference('data1').vm_version, 'CKB-VM v1')
+assert.equal(describeVmReference('data2').vm_version, 'CKB-VM v2')
+assert.equal(describeVmReference('type').fixed, false)
+
+const joyMatch = lookupKnownScript({ code_hash: '0xd00c84f0ec8fd441c38bc3f87a371f547190f2fcff88e642bc5bf54b9e318323', hash_type: 'type' }, 'mainnet')
+assert.equal(joyMatch?.id, 'JoyId')
+assert.equal(joyMatch?.is_standard, true)
+assert.ok(joyMatch?.type_id_script)
+
+const xudtMatch = lookupKnownScript({ code_hash: '0x50bd8d6680b8b9cf98b73f3c08faf8b2a21914311954118ad6609be6e78a1b95', hash_type: 'data1' }, 'mainnet')
+assert.equal(xudtMatch?.label, 'xUDT')
+
+const openLock = lookupKnownScript({ code_hash: '0x3b521cc4b552f109d092d8cc468a8048acb53c5952dbe769d2b2f9cf6e47f7f1', hash_type: 'data1' }, 'mainnet')
+assert.equal(openLock?.caution, 'open-lock')
+assert.equal(openLock?.is_standard, false)
+
+const sporeBin = matchPublishedBinary('0x4a4dce1df3dffff7f8b2cd7dff7303df3b6150c9788cb75dcf6747247132b9f5')
+assert.equal(sporeBin.matched, true)
+assert.match(sporeBin.release_label ?? '', /Spore DOB/)
+assert.equal(matchPublishedBinary(`0x${'1'.repeat(64)}`).matched, false)
 
 console.log('Upgrade Watch parser, scan, chain analysis, history, ambiguity, and provider-error checks passed.')
