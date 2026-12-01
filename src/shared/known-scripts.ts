@@ -405,7 +405,203 @@ export const WALLET_AND_UTILITY_SCRIPTS: KnownScriptEntry[] = [
   },
 ]
 
-export const KNOWN_SCRIPTS: KnownScriptEntry[] = [...CORE_SYSTEM_SCRIPTS, ...WALLET_AND_UTILITY_SCRIPTS]
+export const ASSET_AND_DOB_SCRIPTS: KnownScriptEntry[] = [
+  {
+    id: 'XUdt',
+    label: 'xUDT',
+    category: 'fungible-token',
+    is_standard: true,
+    summary_en: 'Extensible User-Defined Token (xUDT) standard for fungible assets on CKB.',
+    summary_vi: 'Chuẩn token mở rộng xUDT cho tài sản fungible trên CKB.',
+    deployments: {
+      mainnet: {
+        code_hash: '0x50bd8d6680b8b9cf98b73f3c08faf8b2a21914311954118ad6609be6e78a1b95',
+        hash_type: 'data1',
+        known_out_point: { tx_hash: '0xc07844ce21b38e4b071dd0e1ee3b0e27afd8d7532491327f39b786343f558ab7', index: 0 },
+      },
+      testnet: {
+        code_hash: '0x25c29dc317811a6f6f3985a7a9ebc4838bd388d19d0feeecf0bcd60f6c0975bb',
+        hash_type: 'type',
+        type_id_script: {
+          code_hash: TYPE_ID_CODE_HASH,
+          hash_type: 'type',
+          args: '0x44ec8b96663e06cc94c8c468a4d46d7d9af69eaf418f6390c9f11bb763dda0ae',
+        },
+        known_out_point: { tx_hash: '0xbf6fb538763efec2a70a6a3dcb7242787087e1030c4e7d86585bc63a9d337f5f', index: 0 },
+      },
+    },
+  },
+  {
+    id: 'SUdt',
+    label: 'sUDT',
+    category: 'fungible-token',
+    is_standard: true,
+    summary_en: 'Simple User-Defined Token (sUDT) RFC-0025 fungible token type script.',
+    summary_vi: 'Chuẩn token đơn giản sUDT (RFC-0025) trên CKB.',
+    deployments: {
+      mainnet: {
+        code_hash: '0x5e7a36a77e68eecc013dfa2fe6a23f3b6c344b04005808694ae6dd45eea4cfd5',
+        hash_type: 'type',
+        known_out_point: { tx_hash: '0xc7813f6a415144643970c2e88e0bb6ca6a8edc5dd7c1022746f628284a9936d5', index: 0 },
+      },
+      testnet: {
+        code_hash: '0xc5e5dcf215925f7ef4dfaf5f4b4f105bc321c02776d6e7d52a1db3fcd9d011a4',
+        hash_type: 'type',
+        known_out_point: { tx_hash: '0xe12877ebd2c3c364dc46c5c992bcfaf4fee33fa13eebdf82c591fc9825aab769', index: 0 },
+      },
+    },
+  },
+  {
+    id: 'SporeV2',
+    label: 'Spore DOB',
+    category: 'digital-object',
+    is_standard: true,
+    summary_en: 'Spore Protocol V2 Digital Object (DOB) immutable type script.',
+    summary_vi: 'Type script chuẩn Spore Protocol V2 cho vật phẩm số (DOB).',
+    deployments: {
+      mainnet: {
+        code_hash: '0x4a4dce1df3dffff7f8b2cd7dff7303df3b6150c9788cb75dcf6747247132b9f5',
+        hash_type: 'data1',
+        known_out_point: { tx_hash: '0x96b198fb5ddbd1eed57ed667068f1f1e55d07907b4c0dbd38675a69ea1b69824', index: 0 },
+      },
+      testnet: {
+        code_hash: '0x685a60219309029d01310311dba953d67029170ca4848a4ff638e57002130a0d',
+        hash_type: 'data1',
+        known_out_point: { tx_hash: '0x5e8d2a517d50fd4bb4d01737a7952a1f1d35c8afc77240695bb569cd7d9d5a1f', index: 0 },
+      },
+    },
+  },
+  {
+    id: 'SporeClusterV2',
+    label: 'Spore Cluster',
+    category: 'digital-object',
+    is_standard: true,
+    summary_en: 'Spore Protocol V2 Cluster collection type script.',
+    summary_vi: 'Type script bộ sưu tập Cluster của Spore Protocol V2.',
+    deployments: {
+      mainnet: {
+        code_hash: '0x7366a61534fa7c7e6225ecc0d828ea3b5366adec2b58206f2ee84995fe030075',
+        hash_type: 'data1',
+        known_out_point: { tx_hash: '0xe464b7fb9311c5e2820e61c99afc615d6b98bdefbe318c34868c010cbd0dc938', index: 0 },
+      },
+      testnet: {
+        code_hash: '0x0bbe768b519d8ea7b96d58f1182eb7e6ef96c541fbd9526975077ee09f049058',
+        hash_type: 'data1',
+        known_out_point: { tx_hash: '0xcebb174d6e300e26074aea2f5dbd7f694bb4fe3de52b6dfe205e54f90164510a', index: 0 },
+      },
+    },
+  },
+  {
+    id: 'SporeDID',
+    label: 'Spore DOB (Type)',
+    category: 'digital-object',
+    is_standard: true,
+    summary_en: 'Spore Protocol Type-ID referenced DOB script.',
+    summary_vi: 'Script Spore DOB tham chiếu qua Type ID.',
+    deployments: {
+      mainnet: {
+        code_hash: '0xcfba73b58b6f30e70caed8a999748781b164ef9a1e218424a6fb55ebf641cb33',
+        hash_type: 'type',
+        type_id_script: {
+          code_hash: TYPE_ID_CODE_HASH,
+          hash_type: 'type',
+          args: '0x62312cd846659e188b05da11dc3f080b083c27371ea701d6026e11e713e0e3de',
+        },
+        known_out_point: { tx_hash: '0x37c80ba8124780920bc8fe06b49e3535b43ca339bb9a97fb462b16d575bfa9a6', index: 0 },
+      },
+      testnet: {
+        code_hash: '0x0b1f412fbae26853ff7d082d422c2bdd9e2ff94ee8aaec11240a5b34cc6e890f',
+        hash_type: 'type',
+        type_id_script: {
+          code_hash: TYPE_ID_CODE_HASH,
+          hash_type: 'type',
+          args: '0x80f0d4bf6b3951911aa6b98cc609d477a8a10b903b35cfd528d098e95c36f680',
+        },
+        known_out_point: { tx_hash: '0x306961e0eb04ed972c60cb89a0aed1b0ef065d96d2fc0000c62db5275e32dc6f', index: 0 },
+      },
+    },
+  },
+  {
+    id: 'COTA',
+    label: 'CoTA',
+    category: 'digital-object',
+    is_standard: true,
+    summary_en: 'Compact Token Aggregator (CoTA) SMT-based NFT & FT type script.',
+    summary_vi: 'Type script tài sản nén CoTA (Compact Token Aggregator).',
+    deployments: {
+      mainnet: { code_hash: '0x1122a4fb54697cf2e6e3a96c9d80fd398a936559b90954c6e88eb7ba0cf652df', hash_type: 'type' },
+      testnet: { code_hash: '0x89cd8003a0eaf8e65e0c31525b7d1d5c1becefd2ea75bb4cff87810ae37764d8', hash_type: 'type' },
+    },
+  },
+  {
+    id: 'DidCkb',
+    label: 'DID CKB',
+    category: 'digital-object',
+    is_standard: true,
+    summary_en: 'Web5 / CKB decentralized identifier (DID) type script.',
+    summary_vi: 'Type script định danh phi tập trung DID CKB.',
+    deployments: {
+      mainnet: {
+        code_hash: '0x4a06164dc34dccade5afe3e847a97b6db743e79f5477fa3295acf02849c5984a',
+        hash_type: 'type',
+        type_id_script: {
+          code_hash: TYPE_ID_CODE_HASH,
+          hash_type: 'type',
+          args: '0x55573ef6d78e3ca75170ff476176732309a8b31efe94320a954ded3d75c2cb18',
+        },
+        known_out_point: { tx_hash: '0xe2f74c56cdc610d2b9fe898a96a80118845f5278605d7f9ad535dad69ae015bf', index: 0 },
+      },
+      testnet: {
+        code_hash: '0x510150477b10d6ab551a509b71265f3164e9fd4137fcb5a4322f49f03092c7c5',
+        hash_type: 'type',
+        type_id_script: {
+          code_hash: TYPE_ID_CODE_HASH,
+          hash_type: 'type',
+          args: '0x3c27695173b888ed44ddf36f901789014384ad6c05a9137f3db9a0779c141c35',
+        },
+        known_out_point: { tx_hash: '0x0e7a830e2d5ebd05cd45a55f93f94559edea0ef1237b7233f49f7facfb3d6a6c', index: 0 },
+      },
+    },
+  },
+  {
+    id: 'UniqueType',
+    label: 'UniqueType',
+    category: 'digital-object',
+    is_standard: true,
+    summary_en: 'Unique cell type script guaranteeing singleton creation.',
+    summary_vi: 'Type script đảm bảo tạo cell đơn nhất.',
+    deployments: {
+      mainnet: { code_hash: '0x2c8c11c985da60b0a330c61a85507416d6382c130ba67f0c47ab071e00aec628', hash_type: 'data1' },
+      testnet: {
+        code_hash: '0x8e341bcfec6393dcd41e635733ff2dca00a6af546949f70c57a706c0f344df8b',
+        hash_type: 'type',
+        type_id_script: {
+          code_hash: TYPE_ID_CODE_HASH,
+          hash_type: 'type',
+          args: '0xe04976b67600fd25ac50305f77b33aee2c12e3c18e63ece9119e5b32117884b5',
+        },
+      },
+    },
+  },
+  {
+    id: 'EasyToDiscoverType',
+    label: 'EasyToDiscover',
+    category: 'digital-object',
+    is_standard: true,
+    summary_en: 'Metadata discovery type script used with composable CKB contracts.',
+    summary_vi: 'Type script đánh dấu metadata dễ tra cứu trên CKB.',
+    deployments: {
+      mainnet: { code_hash: '0xaba4430cc7110d699007095430a1faa72973edf2322ddbfd4d1d219cacf237af', hash_type: 'data1' },
+      testnet: { code_hash: '0xaba4430cc7110d699007095430a1faa72973edf2322ddbfd4d1d219cacf237af', hash_type: 'data1' },
+    },
+  },
+]
+
+export const KNOWN_SCRIPTS: KnownScriptEntry[] = [
+  ...CORE_SYSTEM_SCRIPTS,
+  ...WALLET_AND_UTILITY_SCRIPTS,
+  ...ASSET_AND_DOB_SCRIPTS,
+]
 
 /**
  * Look up a script against known CKB system and ecosystem scripts on the given network.
