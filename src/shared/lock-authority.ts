@@ -99,3 +99,67 @@ export function detectBurnOrOpenLock(
 
   return null
 }
+
+const OMNILOCK_AUTH_FLAGS: Record<number, string> = {
+  0x00: 'CKB Secp256k1-blake160',
+  0x01: 'Ethereum / EVM personal_sign',
+  0x02: 'EOS',
+  0x03: 'TRON',
+  0x04: 'Bitcoin',
+  0x05: 'Dogecoin',
+  0x06: 'CKB Multisig',
+  0x12: 'Ethereum / EVM EIP-712',
+  0xfc: 'OwnerLock / Cobuild admin',
+  0xfd: 'Exec',
+  0xfe: 'Dynamic Linking',
+}
+
+/**
+ * Decode OmniLock auth flag from byte 0 of args (auth = 21 bytes: 1-byte flag + 20-byte identity).
+ */
+export function decodeOmniLockAuthMode(argsHex: string): string | null {
+  const clean = argsHex.toLowerCase().replace(/^0x/, '')
+  if (clean.length < 42) return null
+  const flag = parseInt(clean.slice(0, 2), 16)
+  return OMNILOCK_AUTH_FLAGS[flag] ?? `Flag 0x${flag.toString(16).padStart(2, '0')}`
+}
+
+/**
+ * Assess ecosystem wallet or composable utility locks beyond basic secp256k1.
+ */
+export function detectEcosystemWalletLock(
+  lock: MinimalLockScript,
+  network: KnownNetwork,
+): Omit<LockAuthorityDetails, 'timelock' | 'multisig'> | null {
+  const known = lookupKnownScript(lock, network)
+  if (!known) return null
+
+  if (known.id === 'OmniLock') {
+    const authMode = decodeOmniLockAuthMode(lock.args)
+    return {
+      authority_mode: 'ecosystem-wallet',
+      known_id: known.id,
+      label: known.label,
+      omnilock_auth_mode: authMode,
+      summary_en: authMode
+        ? `Recognized OmniLock (${authMode} auth mode). Check args and flags for admin or ACP extensions; real-world owner is not verified.`
+        : 'Recognized OmniLock script. Check args for authentication mode and optional admin rules.',
+      summary_vi: authMode
+        ? `Đã nhận diện OmniLock (chế độ xác thực ${authMode}). Cần kiểm tra args/cờ mở rộng; chưa xác minh danh tính thật.`
+        : 'Đã nhận diện OmniLock. Kiểm tra args để biết chế độ xác thực và quy tắc quản trị.',
+    }
+  }
+
+  if (known.category === 'wallet-lock' || known.category === 'utility-lock') {
+    return {
+      authority_mode: 'ecosystem-wallet',
+      known_id: known.id,
+      label: known.label,
+      omnilock_auth_mode: null,
+      summary_en: `${known.label} lock detected. ${known.summary_en} Real-world controller identity is not inferred.`,
+      summary_vi: `Đã nhận diện lock ${known.label}. ${known.summary_vi} Không suy đoán danh tính thật của người giữ khóa.`,
+    }
+  }
+
+  return null
+}
