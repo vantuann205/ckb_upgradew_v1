@@ -13,6 +13,7 @@ import { describeVmReference } from '../src/shared/vm-semantics.ts'
 import { lookupKnownScript } from '../src/shared/known-scripts.ts'
 import { matchPublishedBinary } from '../src/shared/binary-catalog.ts'
 import { decodeSinceHex } from '../src/shared/since-timelock.ts'
+import { decodeMultisigFromWitness } from '../src/shared/multisig-witness.ts'
 
 const type = checkBrowserScript(sampleTypeScript)
 assert.equal(type.typeHashReference, true)
@@ -215,5 +216,36 @@ assert.equal(relTsSince.mode, 'relative')
 assert.equal(relTsSince.metric, 'timestamp')
 assert.equal(relTsSince.value, '2400s')
 assert.throws(() => decodeSinceHex('0x1234'))
+
+{
+  // Build a valid 2-of-3 multisig WitnessArgs payload: S=0, R=1, M=2, N=3
+  const config = new Uint8Array(4 + 20 * 3)
+  config.set([0, 1, 2, 3], 0)
+  config.fill(0x11, 4, 24)
+  config.fill(0x22, 24, 44)
+  config.fill(0x33, 44, 64)
+  const multisigHash160 = ccc.hashCkb(config).slice(0, 42).toLowerCase()
+  const lockBytes = new Uint8Array(config.length + 65 * 2)
+  lockBytes.set(config, 0)
+  const lockFieldLen = lockBytes.length
+  const totalSize = 16 + 4 + lockFieldLen
+  const witness = new Uint8Array(totalSize)
+  const view = new DataView(witness.buffer)
+  view.setUint32(0, totalSize, true)
+  view.setUint32(4, 16, true)
+  view.setUint32(8, totalSize, true)
+  view.setUint32(12, totalSize, true)
+  view.setUint32(16, lockFieldLen, true)
+  witness.set(lockBytes, 20)
+  const witnessHex = ccc.hexFrom(witness)
+
+  const verified = decodeMultisigFromWitness(witnessHex, multisigHash160)
+  assert.ok(verified)
+  assert.equal(verified.threshold, 2)
+  assert.equal(verified.signers, 3)
+  assert.equal(verified.require_first_n, 1)
+  assert.equal(decodeMultisigFromWitness(witnessHex, `0x${'f'.repeat(40)}`), null)
+  assert.equal(decodeMultisigFromWitness('0x1234', multisigHash160), null)
+}
 
 console.log('Upgrade Watch parser, scan, chain analysis, history, ambiguity, and provider-error checks passed.')
