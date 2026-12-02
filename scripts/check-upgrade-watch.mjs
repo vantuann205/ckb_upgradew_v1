@@ -14,6 +14,7 @@ import { lookupKnownScript } from '../src/shared/known-scripts.ts'
 import { matchPublishedBinary } from '../src/shared/binary-catalog.ts'
 import { decodeSinceHex } from '../src/shared/since-timelock.ts'
 import { decodeMultisigFromWitness } from '../src/shared/multisig-witness.ts'
+import { assessCodeCellLock } from '../src/shared/lock-authority.ts'
 
 const type = checkBrowserScript(sampleTypeScript)
 assert.equal(type.typeHashReference, true)
@@ -246,6 +247,29 @@ assert.throws(() => decodeSinceHex('0x1234'))
   assert.equal(verified.require_first_n, 1)
   assert.equal(decodeMultisigFromWitness(witnessHex, `0x${'f'.repeat(40)}`), null)
   assert.equal(decodeMultisigFromWitness('0x1234', multisigHash160), null)
+
+  const multiAuth = assessCodeCellLock({
+    code_hash: '0x5c5069eb0857efc65e1bca0c07df34c31663b3622fd3876c876320fc9634e2a8',
+    hash_type: 'type',
+    args: `${multisigHash160}0a00000000000080`,
+  }, 'mainnet', [witnessHex])
+  assert.equal(multiAuth.authority_mode, 'multisig')
+  assert.equal(multiAuth.multisig?.threshold, 2)
+  assert.equal(multiAuth.multisig?.signers, 3)
+  assert.equal(multiAuth.timelock?.active, true)
+  assert.match(multiAuth.summary_en, /2-of-3 multisig/)
 }
+
+const zeroBurn = assessCodeCellLock({ code_hash: `0x${'0'.repeat(64)}`, hash_type: 'data', args: '0x' }, 'mainnet')
+assert.equal(zeroBurn.authority_mode, 'frozen')
+const secpBurn = assessCodeCellLock({ code_hash: secpLock.code_hash, hash_type: 'type', args: `0x${'0'.repeat(40)}` }, 'mainnet')
+assert.equal(secpBurn.authority_mode, 'frozen')
+const alwaysSucc = assessCodeCellLock({ code_hash: '0x3b521cc4b552f109d092d8cc468a8048acb53c5952dbe769d2b2f9cf6e47f7f1', hash_type: 'data1', args: '0x' }, 'mainnet')
+assert.equal(alwaysSucc.authority_mode, 'open-anyone')
+const omniEvm = assessCodeCellLock({ code_hash: '0x9b819793a64463aed77c615d6cb226eea5487ccfc0783043a587254cda2b6f26', hash_type: 'type', args: `0x01${'a'.repeat(40)}00` }, 'mainnet')
+assert.equal(omniEvm.authority_mode, 'ecosystem-wallet')
+assert.match(omniEvm.omnilock_auth_mode ?? '', /Ethereum/)
+const customLock = assessCodeCellLock({ code_hash: `0x${'e'.repeat(64)}`, hash_type: 'data1', args: '0x1234' }, 'mainnet')
+assert.equal(customLock.authority_mode, 'unknown')
 
 console.log('Upgrade Watch parser, scan, chain analysis, history, ambiguity, and provider-error checks passed.')
