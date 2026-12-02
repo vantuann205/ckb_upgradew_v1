@@ -1,29 +1,32 @@
 ---
+import { isVietnamese } from '../../content/localized';
+const vi = isVietnamese(Astro.url.pathname);
+const l = (en: string, translated: string) => vi ? translated : en;
 ---
 <section class="model-section" id="script-rules">
   <div class="model-title">
-    <p class="t-eyebrow">How to read a result</p>
-    <h2 class="t-h2 balance">One field answers one part of the question</h2>
-    <p class="t-body-m">The Script tells you how code is referenced. The live cell lock authorizes spending; its Type Script also constrains what can replace it.</p>
+    <p class="t-eyebrow">{l('How to read a result', 'Cách đọc kết quả')}</p>
+    <h2 class="t-h2 balance">{l('One field answers one part of the question', 'Mỗi trường giải đáp một phần câu hỏi')}</h2>
+    <p class="t-body-m">{l('The Script tells you how code is referenced. The live cell lock authorizes spending; its Type Script also constrains what can replace it.', 'Script cho biết code được tham chiếu thế nào. Lock của cell hiện tại cho phép chi tiêu; Type Script ràng buộc nội dung có thể thay thế nó.')}</p>
   </div>
   <div class="model-grid">
     <div class="method-console">
-      <div class="method-tabs" role="tablist" aria-label="Script reference details">
+      <div class="method-tabs" role="tablist" aria-label={l('Script reference details', 'Chi tiết tham chiếu script')}>
         <button class="method-tab is-active" id="method-tab-data" type="button" role="tab" aria-selected="true" aria-controls="method-panel" tabindex="0" data-method-tab="data">data / data1 / data2</button>
         <button class="method-tab" id="method-tab-type" type="button" role="tab" aria-selected="false" aria-controls="method-panel" tabindex="-1" data-method-tab="type">type</button>
-        <button class="method-tab" id="method-tab-lock" type="button" role="tab" aria-selected="false" aria-controls="method-panel" tabindex="-1" data-method-tab="lock">Who controls it?</button>
-        <button class="method-tab" id="method-tab-limits" type="button" role="tab" aria-selected="false" aria-controls="method-panel" tabindex="-1" data-method-tab="limits">Limits</button>
+        <button class="method-tab" id="method-tab-lock" type="button" role="tab" aria-selected="false" aria-controls="method-panel" tabindex="-1" data-method-tab="lock">{l('Who controls it?', 'Ai kiểm soát?')}</button>
+        <button class="method-tab" id="method-tab-limits" type="button" role="tab" aria-selected="false" aria-controls="method-panel" tabindex="-1" data-method-tab="limits">{l('Limits', 'Giới hạn')}</button>
       </div>
       <div class="method-panel" id="method-panel" role="tabpanel" tabindex="0" aria-labelledby="method-tab-data">
         <div class="method-panel-heading">
           <div>
-            <span class="method-language">Reference behavior</span>
-            <p id="method-copy">These hash types point directly to a script binary hash. A replacement binary has a different hash, so this reference does not follow it automatically.</p>
+            <span class="method-language">{l('Reference behavior', 'Cách tham chiếu hoạt động')}</span>
+            <p id="method-copy">{l('These hash types point directly to a script binary hash. A replacement binary has a different hash, so this reference does not follow it automatically.', 'Các hash type này trỏ thẳng tới mã băm nhị phân của script. Nhị phân thay thế có mã băm khác nên tham chiếu này không tự theo nó.')}</p>
           </div>
-          <a href="#references">View CKB references</a>
+          <a href="#references">{l('View CKB references', 'Xem tài liệu CKB')}</a>
         </div>
         <div class="method-code-actions">
-          <button class="copy-button" id="method-copy-button" type="button">Copy example</button>
+          <button class="copy-button" id="method-copy-button" type="button">{l('Copy example', 'Sao chép ví dụ')}</button>
           <span class="copy-status" id="method-copy-status" role="status" aria-live="polite"></span>
         </div>
         <pre><code id="method-code">hash_type: "data1"
@@ -32,29 +35,29 @@ code_hash: hash of the script binary
 same reference -> same binary hash</code></pre>
       </div>
     </div>
-    <aside class="assumption-list" aria-label="What a script check can establish">
+    <aside class="assumption-list" aria-label={l('What a script check can establish', 'Phép kiểm tra script có thể xác nhận gì')}>
       <div class="assumption">
-        <span class="assumption-value">Reference</span>
+        <span class="assumption-value">{l('Reference', 'Tham chiếu')}</span>
         <div>
-          <h3 class="t-h5">Read hash_type</h3>
-          <p class="t-body-s">It identifies how the script locates code, not what the code does.</p>
+          <h3 class="t-h5">{l('Read hash_type', 'Đọc hash_type')}</h3>
+          <p class="t-body-s">{l('It identifies how the script locates code, not what the code does.', 'Nó cho biết script tìm code thế nào, không cho biết code làm gì.')}</p>
         </div>
       </div>
       <div class="assumption">
         <span class="assumption-value">Lock</span>
         <div>
-          <h3 class="t-h5">Inspect the live code cell</h3>
-          <p class="t-body-s">Its lock authorizes spending; its Type Script validates replacement outputs.</p>
+          <h3 class="t-h5">{l('Inspect the live code cell', 'Kiểm tra code cell hiện tại')}</h3>
+          <p class="t-body-s">{l('Its lock authorizes spending; its Type Script validates replacement outputs.', 'Lock cho phép chi tiêu; Type Script xác thực đầu ra thay thế.')}</p>
         </div>
       </div>
       <div class="assumption">
-        <span class="assumption-value">Evidence</span>
+        <span class="assumption-value">{l('Evidence', 'Bằng chứng')}</span>
         <div>
-          <h3 class="t-h5">Verify each change</h3>
-          <p class="t-body-s">Use the transaction and block that replaced the code cell.</p>
+          <h3 class="t-h5">{l('Verify each change', 'Xác minh từng thay đổi')}</h3>
+          <p class="t-body-s">{l('Use the transaction and block that replaced the code cell.', 'Xem giao dịch và block đã thay thế code cell.')}</p>
         </div>
       </div>
-      <p class="assumption-limit">This MVP queries live CKB data and traces bounded Type ID history. Custom lock logic stays unidentified; no wallet or alerts are connected.</p>
+      <p class="assumption-limit">{l('This MVP queries live CKB data and traces bounded Type ID history. Custom lock logic stays unidentified; no wallet or alerts are connected.', 'MVP truy vấn dữ liệu CKB hiện tại và lần theo lịch sử Type ID có giới hạn. Logic lock tùy chỉnh chưa được nhận diện; không kết nối ví hay cảnh báo.')}</p>
     </aside>
   </div>
 </section>
@@ -82,7 +85,7 @@ same reference -> same binary hash</code></pre>
   .copy-button:hover { color: var(--accent-strong); border-color: var(--accent); }
   .copy-button:active { transform: translateY(1px); }
   .copy-status { color: var(--grey); font-size: 12px; }
-  .method-panel pre { position: relative; max-width: 100%; margin: 0; padding: 48px 22px 22px; overflow-x: auto; border: 1px solid rgba(35, 77, 128, 0.14); border-left: 3px solid var(--accent); border-radius: 8px; color: var(--black); background: #f1f6fc; font: 13px/1.9 var(--font-mono); font-variant-numeric: tabular-nums; }
+  .method-panel pre { position: relative; max-width: 100%; margin: 0; padding: 48px 22px 22px; overflow-x: auto; border: 1px solid rgba(35, 77, 128, 0.14); border-left: 3px solid var(--accent); border-radius: 8px; color: var(--black); background: var(--control-surface); font: 13px/1.9 var(--font-mono); font-variant-numeric: tabular-nums; }
   .method-panel pre::before { position: absolute; top: 15px; left: 22px; color: var(--accent-strong); content: "DOCUMENTED REPLACEMENT"; font: 10px/1.2 var(--font-mono); }
   .method-panel code { white-space: pre-wrap; overflow-wrap: anywhere; }
   .assumption-list { min-width: 0; display: flex; flex-direction: column; justify-content: space-between; gap: 10px; }

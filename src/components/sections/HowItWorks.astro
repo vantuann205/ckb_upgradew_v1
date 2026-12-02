@@ -1,7 +1,7 @@
 ---
-import home from '../../content/pages/home.json';
+import { localizedHome } from '../../content/localized';
 import WorkflowVisual from './WorkflowVisual.astro';
-const { how } = home;
+const { how } = localizedHome(Astro.url.pathname);
 ---
 <section class="how" id="workflow" data-fx="step-scroll">
   <div class="how-stage">

@@ -1,6 +1,6 @@
 ---
-import home from '../../content/pages/home.json';
-const { protocolNotes } = home;
+import { localizedHome } from '../../content/localized';
+const { protocolNotes } = localizedHome(Astro.url.pathname);
 const [first, second] = protocolNotes.title.split('\n');
 ---
 <section class="protocol-notes" aria-labelledby="protocol-notes-title">

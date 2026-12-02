@@ -17,7 +17,15 @@ const content = {
   },
 }
 
+const contentVi = {
+  data: { description: 'Các hash type này trỏ thẳng tới mã băm nhị phân của script. Nhị phân thay thế có mã băm khác nên tham chiếu này không tự theo nó.', code: content.data.code },
+  type: { description: 'Type hash tìm cell qua Type Script. Thay thế code cell có thể khiến giao dịch sau này dùng nhị phân khác dưới cùng tham chiếu.', code: content.type.code },
+  lock: { description: 'Lock của code cell cho phép chi tiêu cell đó. Type Script cũng xác thực đầu ra thay thế, nên cần kiểm tra cả hai script và giao dịch.', code: content.lock.code },
+  limits: { description: 'Phân loại tham chiếu chỉ là bước đầu. MVP kiểm tra bằng chứng chain hiện tại nhưng không thể xác định chủ sở hữu, giải thích mọi lock hoặc chứng minh script an toàn.', code: content.limits.code },
+}
+
 export function bindModelNotes() {
+  const vi = document.documentElement.lang === 'vi'
   const tabs = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-method-tab]'))
   const panel = document.querySelector<HTMLElement>('#method-panel')
   const description = document.querySelector<HTMLElement>('#method-copy')
@@ -29,7 +37,7 @@ export function bindModelNotes() {
 
   const select = (index: number) => {
     const tab = tabs[index]
-    const detail = contentFor(tab.dataset.methodTab)
+    const detail = contentFor(tab.dataset.methodTab, vi)
     if (!detail) return
     tabs.forEach((item, itemIndex) => {
       const selected = itemIndex === index
@@ -59,13 +67,13 @@ export function bindModelNotes() {
   copyButton.addEventListener('click', async () => {
     try {
       await navigator.clipboard.writeText(example.textContent ?? '')
-      copyStatus.textContent = 'Example copied.'
+      copyStatus.textContent = vi ? 'Đã sao chép ví dụ.' : 'Example copied.'
     } catch {
-      copyStatus.textContent = 'Clipboard unavailable. Select the example to copy it.'
+      copyStatus.textContent = vi ? 'Không dùng được clipboard. Hãy chọn và sao chép ví dụ thủ công.' : 'Clipboard unavailable. Select the example to copy it.'
     }
   })
 }
 
-function contentFor(key: string | undefined) {
-  return key && key in content ? content[key as keyof typeof content] : null
+function contentFor(key: string | undefined, vi: boolean) {
+  return key && key in content ? (vi ? contentVi : content)[key as keyof typeof content] : null
 }

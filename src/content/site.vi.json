@@ -1,0 +1,26 @@
+{
+  "nav": {
+    "links": [
+      { "label": "Kiểm tra script" },
+      { "label": "Nội dung kiểm tra" },
+      { "label": "Cách hoạt động" },
+      { "label": "Phạm vi MVP" },
+      { "label": "Tài liệu" }
+    ],
+    "login": { "label": "Tài liệu CKB" },
+    "demo": { "label": "Dùng công cụ" }
+  },
+  "cta": {
+    "heading": "Biết script của bạn phụ thuộc vào điều gì.",
+    "description": "Kiểm tra tham chiếu Type ID và bằng chứng trên chain của code cell hiện tại.",
+    "button": { "label": "Kiểm tra script" },
+    "imageAlt": "Tên và biểu tượng của CKB Upgrade Watch"
+  },
+  "footer": {
+    "columns": [
+      { "label": "Khám phá", "links": [{ "label": "Công cụ kiểm tra" }, { "label": "Cách hoạt động" }, { "label": "Phạm vi MVP" }] },
+      { "label": "Tài liệu CKB", "links": [{ "label": "Data hash và type hash" }, { "label": "Quy trình nâng cấp script" }, { "label": "CKB Contract Flow" }] }
+    ],
+    "note": "Chỉ tra cứu chain. Không ký giao dịch, theo dõi nền hoặc gửi cảnh báo."
+  }
+}

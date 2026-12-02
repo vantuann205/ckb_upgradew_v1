@@ -1,6 +1,7 @@
 ---
-import site from '../content/site.json';
+import { localizedSite, isVietnamese } from '../content/localized';
 import Button from './ui/Button.astro';
+const site = localizedSite(Astro.url.pathname);
 const { cta, footer } = site;
 ---
 <section class="cta" id="cta">
@@ -20,7 +21,7 @@ const { cta, footer } = site;
 <footer class="footer">
   <div class="footer-rule"></div>
   <div class="main">
-    <a class="t-logo wordmark" href="/">
+    <a class="t-logo wordmark" href={isVietnamese(Astro.url.pathname) ? '/vi/' : '/'}>
       <img src="/shelter-mark.svg" alt="" width="28" height="28" />
       <span>{site.brand}</span>
     </a>

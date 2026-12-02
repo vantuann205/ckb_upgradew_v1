@@ -20,7 +20,7 @@ export function mount(root) {
   const setOpen = (open) => {
     root.classList.toggle('is-open', open);
     toggle.setAttribute('aria-expanded', String(open));
-    toggle.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
+    toggle.setAttribute('aria-label', document.documentElement.lang === 'vi' ? (open ? 'Đóng menu' : 'Mở menu') : (open ? 'Close menu' : 'Open menu'));
     menu.setAttribute('aria-hidden', String(!open));
     menu.inert = !open;
   };

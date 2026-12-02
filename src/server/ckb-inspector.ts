@@ -22,6 +22,14 @@ const NETWORKS = {
   },
 } satisfies Record<Network, { rpc: string; indexer: string; client: () => ccc.Owner<ccc.Client> }>
 
+export async function providerHealth(network: Network, fetcher: RpcFetch = fetch) {
+  const started = Date.now()
+  const tip = await rpc<{ block_number: string; block_hash: string }>(NETWORKS[network].indexer, 'get_indexer_tip', [], fetcher)
+  if (!tip?.block_number) throw new InspectError('The CKB indexer did not return a tip.', 502)
+  const url = new URL(NETWORKS[network].indexer)
+  return { network, block_number: tip.block_number, block_hash: tip.block_hash, latency_ms: Date.now() - started, provider: url.origin }
+}
+
 type Json = Record<string, any>
 type RpcFetch = typeof fetch
 
@@ -86,7 +94,7 @@ async function cellsForScript(
   return { cells, truncated: Boolean(cursor) }
 }
 
-function toScript(value: Json): Script | null {
+function toScript(value: Json | null): Script | null {
   if (!value) return null
   try { return parseScript(value) } catch { return null }
 }

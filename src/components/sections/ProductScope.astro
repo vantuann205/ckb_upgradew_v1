@@ -1,6 +1,6 @@
 ---
-import home from '../../content/pages/home.json';
-const { productScope } = home;
+import { localizedHome } from '../../content/localized';
+const { productScope } = localizedHome(Astro.url.pathname);
 ---
 <section class="product-scope" id="scope" aria-labelledby="scope-title">
   <div class="scope-heading">

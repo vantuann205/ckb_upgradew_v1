@@ -7,6 +7,8 @@ import {
   scanAddress,
 } from '../src/server/ckb-inspector.ts'
 import { checkCkbScript as checkBrowserScript, sampleImmutableScript, sampleTypeScript } from '../src/upgrade-watch.ts'
+import { mergeSaved, normalizeSaved, parseShare, shareUrl } from '../src/watch-v2.ts'
+import { cachedLookup, guardRequest } from '../src/server/request-guard.ts'
 
 const type = checkBrowserScript(sampleTypeScript)
 assert.equal(type.typeHashReference, true)
@@ -39,6 +41,22 @@ for (const invalid of [
 }
 
 assert.throws(() => parseScript({ code_hash: '0x1234', hash_type: 'type', args: '0x' }), InspectError)
+
+const saved = normalizeSaved([{ script: JSON.parse(sampleTypeScript), network: 'mainnet', tag: 'review', note: 'Check later' }])
+assert.equal(saved.length, 1)
+assert.equal(saved[0].note, 'Check later')
+assert.equal(mergeSaved(saved, saved).length, 1)
+assert.throws(() => normalizeSaved([{ script: JSON.parse(sampleTypeScript), network: 'invalid' }]))
+assert.throws(() => normalizeSaved([{ script: { code_hash: 'oops' }, network: 'mainnet' }]))
+const link = shareUrl(saved[0].script, 'mainnet', 'https://example.test/')
+assert.deepEqual(parseShare(link), { script: saved[0].script, network: 'mainnet' })
+assert.equal(parseShare('https://example.test/'), null)
+assert.throws(() => parseShare('https://example.test/?network=mainnet&script=!!!'))
+let cacheCalls = 0
+assert.equal(await cachedLookup('test-key', async () => ++cacheCalls), 1)
+assert.equal(await cachedLookup('test-key', async () => ++cacheCalls), 1)
+for (let i = 0; i < 30; i++) guardRequest('test-ip', 1000)
+assert.throws(() => guardRequest('test-ip', 1000), error => error instanceof InspectError && error.status === 429)
 
 const secpLock = {
   code_hash: '0x9bd7e06f3ecf4be0f2fcd2188b23f1b9fcc88e5d4b65a8637b17723bbda3cce8',

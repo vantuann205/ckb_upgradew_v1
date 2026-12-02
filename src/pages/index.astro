@@ -8,7 +8,8 @@ import Testimonials from '../components/sections/Testimonials.astro';
 import Faq from '../components/sections/Faq.astro';
 import ModelNotes from '../components/sections/ModelNotes.astro';
 import ProtocolSources from '../components/sections/ProtocolSources.astro';
-import home from '../content/pages/home.json';
+import { localizedHome } from '../content/localized';
+const home = localizedHome(Astro.url.pathname);
 ---
 <Base title={home.meta.title} description={home.meta.description}>
   <Hero />

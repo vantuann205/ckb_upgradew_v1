@@ -1,14 +1,16 @@
 ---
-import home from '../../content/pages/home.json';
+import { localizedHome, isVietnamese } from '../../content/localized';
 import { sampleTypeScript } from '../../upgrade-watch';
 import Button from '../ui/Button.astro';
-const { hero } = home;
+const { hero } = localizedHome(Astro.url.pathname);
+const vi = isVietnamese(Astro.url.pathname);
+const l = (en: string, translated: string) => vi ? translated : en;
 ---
-<section class="hero" id="top">
+<section class="hero" id="top" data-fx="appear">
   <div class="hero-top">
     <div class="hero-title">
       <p class="t-eyebrow">{hero.eyebrow}</p>
-      <h1 class="t-h1 balance">{hero.title}<span class="hero-muted">{hero.titleMuted}</span></h1>
+      <h1 class="t-h1 balance"><span class="hero-accent">{hero.title}</span><span class="hero-muted">{hero.titleMuted}</span></h1>
     </div>
     <div class="side">
       <p class="t-body-m">{hero.description}</p>
@@ -21,48 +23,79 @@ const { hero } = home;
       <div class="script-tool">
         <form class="tool-inputs" id="script-check-form">
           <div class="tool-heading">
-            <p class="t-eyebrow">On-chain inspection</p>
-            <span class="tool-local">Read only · no wallet needed</span>
+            <p class="t-eyebrow">{l('On-chain inspection', 'Kiểm tra trên chain')}</p>
+            <span class="tool-local">{l('Read only · no wallet needed', 'Chỉ đọc · không cần ví')}</span>
           </div>
           <div class="mode-row">
-            <div class="sample-switch" role="group" aria-label="Choose what to inspect">
-              <button type="button" data-inspect-mode="address" aria-pressed="false">Wallet address</button>
+            <div class="sample-switch" role="group" aria-label={l('Choose what to inspect', 'Chọn nội dung kiểm tra')}>
+              <button type="button" data-inspect-mode="address" aria-pressed="false">{l('Wallet address', 'Địa chỉ ví')}</button>
               <button type="button" data-inspect-mode="script" aria-pressed="true">Script JSON</button>
             </div>
-            <label class="network-field">Network
+            <label class="network-field">{l('Network', 'Mạng')}
               <select name="network" id="network-select"><option value="mainnet">Mainnet</option><option value="testnet">Testnet</option></select>
             </label>
           </div>
           <div class="editor-field" data-inspect-field="address" hidden>
-            <label for="wallet-address">CKB wallet address</label>
+            <label for="wallet-address">{l('CKB wallet address', 'Địa chỉ ví CKB')}</label>
             <input id="wallet-address" name="address" type="text" placeholder="ckb1… or ckt1…" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="address-hint" />
-            <p class="field-hint" id="address-hint">Scans live cells and CKB capacity for this address. It is sent to this app's API and then to the selected public CKB provider.</p>
+            <p class="field-hint" id="address-hint">{l("Scans live cells and CKB capacity for this address. It is sent to this app's API and then to the selected public CKB provider.", 'Quét live cell và dung lượng CKB của địa chỉ này. Địa chỉ được gửi tới API của ứng dụng rồi tới nhà cung cấp CKB công khai đã chọn.')}</p>
           </div>
           <div class="editor-field" data-inspect-field="script" hidden>
-            <label for="script-json">Paste a CKB Script</label>
+            <label for="script-json">{l('Paste a CKB Script', 'Dán CKB Script')}</label>
             <textarea id="script-json" name="script" rows="7" spellcheck="false" autocapitalize="off" autocomplete="off" aria-describedby="script-hint">{sampleTypeScript}</textarea>
-            <p class="field-hint" id="script-hint">Example uses JoyID's published mainnet code hash. Analysis sends this Script to the app API and selected public CKB provider.</p>
-            <div class="sample-switch sample-switch--examples" role="group" aria-label="Choose a script reference example">
-              <button type="button" data-script-sample="type" aria-pressed="true">Type reference</button>
-              <button type="button" data-script-sample="immutable" aria-pressed="false">Data reference</button>
+            <p class="field-hint" id="script-hint">{l("Example uses JoyID's published mainnet code hash. Analysis sends this Script to the app API and selected public CKB provider.", 'Ví dụ dùng code hash mainnet do JoyID công bố. Script được gửi tới API của ứng dụng và nhà cung cấp CKB công khai đã chọn.')}</p>
+            <div class="sample-switch sample-switch--examples" role="group" aria-label={l('Choose a script reference example', 'Chọn ví dụ tham chiếu script')}>
+              <button type="button" data-script-sample="type" aria-pressed="true">{l('Type reference', 'Tham chiếu type')}</button>
+              <button type="button" data-script-sample="immutable" aria-pressed="false">{l('Data reference', 'Tham chiếu data')}</button>
             </div>
           </div>
-          <button class="scan-button" id="inspect-submit" type="submit">Scan address</button>
-          <p class="provider-note">Read-only lookup. No transaction is created or signed. Watchlist entries stay in this browser.</p>
+          <button class="scan-button" id="inspect-submit" type="submit">{l('Scan address', 'Quét địa chỉ')}</button>
+          <p class="field-hint">{l('Press Ctrl+Enter to run a lookup.', 'Nhấn Ctrl+Enter để tra cứu.')}</p>
+          <p class="field-hint" id="rpc-health" role="status">{l('Indexer health appears before a script lookup.', 'Trạng thái indexer sẽ hiện trước khi tra cứu script.')}</p>
+          <details class="compare-box">
+            <summary>{l('Compare two scripts', 'So sánh hai script')}</summary>
+            <label for="compare-script-json">{l('Second Script JSON', 'Script JSON thứ hai')}</label>
+            <textarea id="compare-script-json" rows="5" spellcheck="false" placeholder={l('Paste another CKB Script JSON', 'Dán một CKB Script JSON khác')}></textarea>
+            <button type="button" class="action-button" id="compare-scripts">{l('Compare locally', 'So sánh tại máy')}</button>
+            <p id="compare-output" role="status"></p>
+          </details>
+          <p class="provider-note">{l('Read-only lookup. No transaction is created or signed. Watchlist entries stay in this browser.', 'Tra cứu chỉ đọc. Không tạo hay ký giao dịch. Watchlist chỉ nằm trong trình duyệt này.')}</p>
         </form>
         <aside class="tool-result" aria-labelledby="result-title">
-          <div class="result-head"><p class="t-eyebrow">Chain report</p><span class="result-state" id="result-state">Ready</span></div>
-          <h2 class="result-title" id="result-title" aria-live="polite">Inspect a wallet or script</h2>
-          <p class="result-period" id="result-summary">The report will show live cell data, the block snapshot and what the script reference proves.</p>
-          <dl class="result-breakdown" id="result-breakdown" hidden></dl>
-          <p class="check-status" id="check-status" role="status">No chain lookup has been made yet.</p>
-          <section class="result-evidence" id="result-evidence" aria-label="On-chain evidence" hidden></section>
-          <section class="result-scripts" id="result-scripts" aria-label="Scripts found in wallet" hidden></section>
-          <button class="action-button action-primary" id="save-script" type="button" disabled>Save script</button>
+          <div class="result-head"><p class="t-eyebrow">{l('Chain report', 'Báo cáo trên chain')}</p><span class="result-state" id="result-state">{l('Ready', 'Sẵn sàng')}</span></div>
+          <h2 class="result-title" id="result-title" aria-live="polite">{l('Inspect a wallet or script', 'Kiểm tra ví hoặc script')}</h2>
+          <p class="result-period" id="result-summary">{l('The report will show live cell data, the block snapshot and what the script reference proves.', 'Báo cáo sẽ hiển thị live cell, block tại thời điểm tra cứu và bằng chứng từ tham chiếu script.')}</p>
+          <div class="result-tabs" role="tablist" aria-label={l('Report views', 'Các mục báo cáo')}>
+            <button id="tab-summary" type="button" role="tab" data-result-tab="summary" aria-controls="panel-summary" aria-selected="true" tabindex="0">{l('Summary', 'Tóm tắt')}</button>
+            <button id="tab-json" type="button" role="tab" data-result-tab="json" aria-controls="result-json" aria-selected="false" tabindex="-1">JSON</button>
+            <button id="tab-history" type="button" role="tab" data-result-tab="history" aria-controls="panel-history" aria-selected="false" tabindex="-1">{l('History', 'Lịch sử')}</button>
+          </div>
+          <div class="result-panel" id="panel-summary" role="tabpanel" aria-labelledby="tab-summary" data-result-panel="summary">
+            <dl class="result-breakdown" id="result-breakdown" hidden></dl>
+            <p class="check-status" id="check-status" role="status">{l('No chain lookup has been made yet.', 'Chưa tra cứu chain.')}</p>
+            <section class="result-evidence" id="result-evidence" aria-label={l('On-chain evidence', 'Bằng chứng trên chain')} hidden></section>
+            <section class="result-scripts" id="result-scripts" aria-label={l('Scripts found in wallet', 'Script tìm thấy trong ví')} hidden></section>
+          </div>
+          <pre class="result-json" id="result-json" role="tabpanel" aria-labelledby="tab-json" data-result-panel="json" hidden>{l('No report yet.', 'Chưa có báo cáo.')}</pre>
+          <div class="history-panel" id="panel-history" role="tabpanel" aria-labelledby="tab-history" data-result-panel="history" hidden>
+            <div id="chain-history" class="chain-history">{l('Run a script lookup to see verified code history.', 'Tra cứu script để xem lịch sử code đã xác minh.')}</div>
+            <h3>{l('Recent session lookups', 'Tra cứu gần đây trong phiên')}</h3>
+            <div class="session-history" id="session-history"></div>
+          </div>
+          <div class="report-actions">
+            <button class="action-button" id="copy-report" type="button" disabled>{l('Copy report', 'Sao chép báo cáo')}</button>
+            <button class="action-button" id="share-report" type="button" disabled>{l('Share link', 'Chia sẻ liên kết')}</button>
+          </div>
+          <button class="action-button action-primary" id="save-script" type="button" disabled>{l('Save script', 'Lưu script')}</button>
           <div class="saved-scripts">
-            <div class="saved-heading"><h3>Watchlist</h3><span>This device only</span></div>
-            <p id="saved-empty" class="field-hint">No saved scripts yet.</p>
-            <ul id="saved-script-list" aria-label="Scripts saved in this browser"></ul>
+            <div class="saved-heading"><h3>Watchlist</h3><span>{l('This device only', 'Chỉ trên máy này')}</span></div>
+            <div class="report-actions">
+              <button class="action-button" id="export-watchlist" type="button">{l('Export JSON', 'Xuất JSON')}</button>
+              <button class="action-button" id="import-watchlist" type="button">{l('Import JSON', 'Nhập JSON')}</button>
+              <input class="sr-only" id="import-watchlist-file" type="file" accept="application/json,.json" aria-label={l('Import watchlist JSON', 'Nhập watchlist JSON')} />
+            </div>
+            <p id="saved-empty" class="field-hint">{l('No saved scripts yet.', 'Chưa lưu script nào.')}</p>
+            <ul id="saved-script-list" aria-label={l('Scripts saved in this browser', 'Script đã lưu trong trình duyệt này')}></ul>
           </div>
         </aside>
       </div>
@@ -84,12 +117,18 @@ const { hero } = home;
 <style>
   .hero { width: 100%; max-width: var(--canvas); margin: 0 auto; padding: 72px 20px 88px; display: flex; flex-direction: column; align-items: center; gap: 52px; }
   .hero-top { width: 100%; display: flex; justify-content: space-between; align-items: flex-end; gap: 48px; }
+  .hero-top { flex-direction: column; align-items: center; text-align: center; gap: 22px; }
+  .hero-title { align-items: center; }
+  .hero-accent { color: var(--accent-strong); }
+  .side { align-items: center !important; width: min(100%, 660px) !important; text-align: center; }
+  .side > p { max-width: 620px; }
+  .side :global(a) { border-radius: 999px; padding-inline: 24px; }
   .hero-title { width: 600px; display: flex; flex-direction: column; gap: 22px; }
   .hero-muted { display: block; color: var(--dark-grey); }
   .side { width: 310px; display: flex; flex-direction: column; align-items: flex-start; gap: 24px; }
   .side > p { align-self: stretch; }
   .hero-media { width: 100%; display: flex; flex-direction: column; align-items: center; }
-  .product { position: relative; width: 100%; min-height: 560px; padding: 36px; display: flex; justify-content: center; align-items: center; border-radius: 16px; overflow: clip; background: var(--accent-soft); }
+  .product { position: relative; width: 100%; min-height: 560px; padding: 36px; display: flex; justify-content: center; align-items: center; border-radius: 24px; overflow: clip; background: var(--accent-soft); }
   .product::after { position: absolute; inset: 0; content: ""; background: rgba(241, 247, 253, 0.26); }
   .bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
   .script-tool { position: relative; z-index: 1; width: 92%; display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 0.88fr); gap: 16px; }
@@ -105,18 +144,18 @@ const { hero } = home;
   .editor-field { display: flex; min-width: 0; flex-direction: column; gap: 8px; }
   .editor-field[hidden], .result-breakdown[hidden], .result-evidence[hidden], .result-scripts[hidden] { display: none; }
   .editor-field label { color: var(--black); font-size: 13px; font-weight: 650; }
-  .sample-switch { display: inline-flex; align-self: flex-start; gap: 4px; padding: 4px; border: 1px solid var(--grey-20); border-radius: 8px; background: #f5f8fc; }
+  .sample-switch { display: inline-flex; align-self: flex-start; gap: 4px; padding: 4px; border: 1px solid var(--grey-20); border-radius: 8px; background: var(--control-surface-alt); }
   .sample-switch button { min-height: 34px; padding: 7px 11px; border: 0; border-radius: 6px; color: var(--grey); background: transparent; cursor: pointer; font-size: 12px; }
   .sample-switch button[aria-pressed="true"] { color: var(--accent-strong); background: var(--white); box-shadow: 0 1px 4px rgba(31, 71, 121, 0.14); }
   .sample-switch--examples { align-self: flex-start; }
-  .editor-field input { width: 100%; min-height: 46px; padding: 12px; border: 1px solid var(--grey-20); border-radius: 8px; color: var(--black); background: #f7f9fc; font: 13px/1.5 var(--font-mono); }
-  .editor-field textarea { width: 100%; min-height: 228px; padding: 12px; border: 1px solid var(--grey-20); border-radius: 8px; color: var(--black); background: #f7f9fc; font: 12px/1.65 var(--font-mono); resize: vertical; }
+  .editor-field input { width: 100%; min-height: 46px; padding: 12px; border: 1px solid var(--grey-20); border-radius: 8px; color: var(--black); background: var(--control-surface); font: 13px/1.5 var(--font-mono); }
+  .editor-field textarea { width: 100%; min-height: 228px; padding: 12px; border: 1px solid var(--grey-20); border-radius: 8px; color: var(--black); background: var(--control-surface); font: 12px/1.65 var(--font-mono); resize: vertical; }
   .field-hint { margin: 0; color: var(--grey); font-size: 12px; line-height: 1.5; }
   .scan-button, .action-button { min-height: 38px; padding: 9px 13px; border: 1px solid var(--grey-20); border-radius: 8px; color: var(--black); background: var(--white); cursor: pointer; font-size: 12px; font-weight: 600; }
   .scan-button { align-self: flex-start; border-color: var(--accent); color: var(--white); background: var(--accent); }
   .scan-button:disabled { opacity: .65; cursor: progress; }
   .scan-button:hover, .action-primary:hover { background: var(--accent-strong); }
-  .action-button:disabled { color: #8a98a8; background: #f3f6fa; cursor: not-allowed; }
+  .action-button:disabled { color: var(--disabled-text); background: var(--disabled-surface); cursor: not-allowed; }
   .action-button:focus-visible, .scan-button:focus-visible, .sample-switch button:focus-visible, .editor-field textarea:focus-visible, .editor-field input:focus-visible, .network-field select:focus-visible, .saved-scripts button:focus-visible { outline: 2px solid var(--accent-strong); outline-offset: 2px; }
   :global(.script-row button:focus-visible) { outline: 2px solid var(--accent-strong); outline-offset: 2px; }
   .tool-result { display: flex; flex-direction: column; align-items: flex-start; }
@@ -147,7 +186,7 @@ const { hero } = home;
   :global(.script-row button) { flex: none; color: var(--accent-strong); font-size: 10px; text-decoration: underline; text-underline-offset: 3px; }
   :global(.evidence-link) { color: var(--accent-strong); font-size: 10px; text-decoration: underline; }
   :global(.history-list) { display: grid; gap: 8px; margin-top: 10px; }
-  :global(.history-item) { padding: 9px; border: 1px solid var(--grey-20); border-radius: 7px; background: #f9fbfd; }
+  :global(.history-item) { padding: 9px; border: 1px solid var(--grey-20); border-radius: 7px; background: var(--control-surface); }
   :global(.history-item strong) { display: block; margin-bottom: 5px; color: var(--black); font-size: 10px; }
   :global(.history-item a) { display: block; margin-top: 4px; color: var(--accent-strong); font: 10px/1.4 var(--font-mono); overflow-wrap: anywhere; }
   :global(.history-item code) { display: block; margin-top: 4px; color: var(--grey); font: 10px/1.4 var(--font-mono); overflow-wrap: anywhere; }
@@ -162,6 +201,32 @@ const { hero } = home;
   .saved-scripts :global(li button) { flex: none; color: var(--accent-strong); font-size: 11px; text-decoration: underline; text-underline-offset: 3px; }
   #save-script { margin-top: 4px; }
   .action-primary { border-color: var(--accent); color: var(--white); background: var(--accent); }
+  .result-panel, .result-json, .session-history { width: 100%; }
+  [data-result-panel][hidden] { display: none !important; }
+  .result-tabs { display: flex; gap: 5px; width: 100%; margin: 12px 0; padding: 4px; border-radius: 10px; background: var(--surface); }
+  .result-tabs button { flex: 1; min-height: 34px; padding: 5px 8px; border-radius: 7px; color: var(--grey); font-size: 11px; }
+  .result-tabs button[aria-selected="true"] { color: var(--accent-strong); background: var(--white); box-shadow: 0 2px 8px rgba(24, 61, 101, .12); }
+  .result-json { max-height: 340px; overflow: auto; padding: 12px; border-radius: 9px; color: var(--black); background: var(--surface); font: 11px/1.5 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+  .session-history { display: grid; gap: 8px; }
+  .history-panel { width: 100%; }
+  .history-panel h3 { margin: 16px 0 8px; font-size: 12px; }
+  .chain-history { display: grid; gap: 8px; font-size: 11px; }
+  .chain-history :global(.history-list) { position: relative; margin-left: 8px; padding-left: 18px; border-left: 2px solid var(--accent); }
+  .chain-history :global(.history-item) { position: relative; }
+  .chain-history :global(.history-item::before) { content: ""; position: absolute; top: 13px; left: -27px; width: 10px; height: 10px; border: 2px solid var(--accent); border-radius: 50%; background: var(--white); }
+  .session-history :global(button) { padding: 9px; border-left: 3px solid var(--accent); color: var(--black); background: var(--surface); text-align: left; font-size: 11px; }
+  .report-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+  .compare-box { width: 100%; padding: 12px; border: 1px solid var(--grey-20); border-radius: 10px; }
+  .compare-box summary { color: var(--accent-strong); cursor: pointer; font-size: 12px; font-weight: 650; }
+  .compare-box label { display: block; margin: 12px 0 6px; font-size: 12px; }
+  .compare-box textarea { width: 100%; min-height: 100px; padding: 9px; border: 1px solid var(--grey-20); border-radius: 7px; color: var(--black); background: var(--white); font: 11px/1.4 var(--font-mono); }
+  .compare-box .action-button { margin-top: 8px; }
+  .compare-box #compare-output { margin-top: 8px; font-size: 11px; }
+  :global(.evidence-copy) { color: var(--accent-strong); font-size: 10px; text-decoration: underline; }
+  .saved-scripts :global(li) { flex-wrap: wrap; }
+  .saved-scripts :global(li code) { flex-basis: 100%; }
+  .saved-scripts :global(li select), .saved-scripts :global(li input) { min-height: 30px; min-width: 0; padding: 5px; border: 1px solid var(--grey-20); border-radius: 6px; color: var(--black); background: var(--white); font-size: 11px; }
+  .saved-scripts :global(li input) { flex: 1 1 120px; }
   .stats { width: 100%; display: flex; align-items: stretch; gap: 12px; padding: 16px 0 0; }
   .stat { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 8px; padding: 24px; border-radius: 16px; background: var(--surface); overflow: clip; }
   .stat .t-eyebrow { font-size: 12px; }
@@ -186,5 +251,7 @@ const { hero } = home;
     .result-title { font-size: 25px; }
     .stats { flex-direction: column; gap: 10px; }
     .stat { width: 100%; flex: none; padding: 18px 20px; }
+    .hero-top { align-items: stretch; text-align: left; }
+    .hero-title, .side { align-items: flex-start; text-align: left; }
   }
 </style>

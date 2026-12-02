@@ -1,14 +1,16 @@
 ---
-import site from '../content/site.json';
+import { localizedSite, isVietnamese } from '../content/localized';
 import Button from './ui/Button.astro';
 import Icon from './ui/Icon.astro';
+const vi = isVietnamese(Astro.url.pathname);
+const site = localizedSite(Astro.url.pathname);
 const { nav } = site;
 ---
 <div class="topbar" data-fx="nav">
   <nav class="nav" aria-label="Main">
     <div class="bar">
       <div class="capsule">
-        <a class="t-logo logo" href="/" aria-label="CKB Upgrade Watch home">
+        <a class="t-logo logo" href={vi ? '/vi/' : '/'} aria-label="CKB Upgrade Watch home">
           <img src="/shelter-mark.svg" alt="" width="28" height="28" />
           <span>{site.brand}</span>
         </a>
@@ -21,7 +23,8 @@ const { nav } = site;
         </button>
       </div>
       <div class="buttons desktop-only">
-        <Button href={nav.login.href} variant="ghost">{nav.login.label}</Button>
+        <a class="language-toggle" href={vi ? '/' : '/vi/'} lang={vi ? 'en' : 'vi'} aria-label={vi ? 'Switch to English' : 'Chuyển sang tiếng Việt'}>{vi ? 'EN' : 'VI'}</a>
+        <button class="theme-toggle" type="button" aria-label={vi ? 'Chuyển giao diện sáng tối' : 'Toggle dark mode'} aria-pressed="false">◐ <span>{vi ? 'Giao diện' : 'Theme'}</span></button>
         <Button href={nav.demo.href}>{nav.demo.label}</Button>
       </div>
     </div>
@@ -30,9 +33,15 @@ const { nav } = site;
         {nav.links.map((l) => <a class="t-body-m menu-link" href={l.href}>{l.label}</a>)}
       </div>
       <div class="menu-action below-desktop"><Button href={nav.demo.href}>{nav.demo.label}</Button></div>
+      <a class="language-toggle" href={vi ? '/' : '/vi/'} lang={vi ? 'en' : 'vi'} aria-label={vi ? 'Switch to English' : 'Chuyển sang tiếng Việt'}>{vi ? 'EN' : 'VI'}</a>
+      <button class="theme-toggle" type="button" aria-label={vi ? 'Chuyển giao diện sáng tối' : 'Toggle dark mode'} aria-pressed="false">◐ {vi ? 'Giao diện' : 'Theme'}</button>
     </div>
   </nav>
 </div>
+<div class="facts-strip" data-fx="logo-ticker" aria-label="Read-only product facts">
+  <ul class="facts-track"><li>{vi ? 'CHỈ ĐỌC · KHÔNG CẦN VÍ' : 'READ ONLY · NO WALLET'}</li><li>{vi ? 'DATA HASH: THAM CHIẾU CODE CỐ ĐỊNH' : 'DATA HASH: FIXED CODE REFERENCE'}</li><li>{vi ? 'TYPE HASH: KIỂM TRA CODE CELL HIỆN TẠI' : 'TYPE HASH: CHECK LIVE CODE CELL'}</li><li>{vi ? 'KIỂM TRA THỦ CÔNG · KHÔNG CẢNH BÁO' : 'MANUAL RECHECK · NO ALERTS'}</li></ul>
+</div>
+<script>import '../scripts/fx/theme-toggle.js';</script>
 <style>
   .topbar { position: sticky; top: 0; z-index: 5; width: 100%; max-width: var(--canvas); margin: 0 auto; }
   .nav { position: relative; display: flex; flex-direction: column; gap: 8px; padding: 20px; height: 91px; }
@@ -51,6 +60,13 @@ const { nav } = site;
   .nav-toggle { display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 8px; color: var(--grey); cursor: default; }
   .nav-toggle :global(.i-close) { display: none; }
   .buttons { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 7px; }
+  .theme-toggle { min-height: 36px; padding: 7px 10px; border-radius: 8px; color: var(--black); font-size: 12px; }
+  .language-toggle { min-height: 36px; display: inline-flex; align-items: center; padding: 7px 10px; border-radius: 8px; color: var(--black); font-size: 12px; font-weight: 700; }
+  .language-toggle:hover { background: var(--surface); }
+  .theme-toggle:hover { background: var(--surface); }
+  .facts-strip { width: 100%; overflow: hidden; border-block: 1px solid var(--grey-20); color: var(--accent-strong); background: var(--surface); }
+  .facts-track { display: flex; align-items: center; gap: 44px; width: max-content; min-height: 34px; padding-inline: 20px; font: 11px var(--font-mono); letter-spacing: .04em; }
+  .facts-track li { white-space: nowrap; list-style: none; }
   .topbar.is-collapsed .capsule { gap: 36px; }
   .topbar.is-collapsed .links { opacity: 0; max-width: 0; }
 

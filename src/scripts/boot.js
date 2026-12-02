@@ -17,7 +17,19 @@ export function boot(loaders) {
     for (const [name, els] of byName) {
       const load = loaders[name];
       if (!load) { console.warn('[fx] no module for', name); continue; }
-      load().then((m) => els.forEach((el) => { try { m.mount(el, { reduced }); } catch (e) { console.error('[fx]', name, e); } }));
+      const mount = (el) => load().then((m) => { try { m.mount(el, { reduced }); } catch (e) { console.error('[fx]', name, e); } });
+      if (name === 'particle-field' && 'IntersectionObserver' in window) {
+        const observer = new IntersectionObserver((entries) => {
+          for (const entry of entries) {
+            if (!entry.isIntersecting) continue;
+            observer.unobserve(entry.target);
+            void mount(entry.target);
+          }
+        }, { rootMargin: '200px' });
+        els.forEach((el) => observer.observe(el));
+      } else {
+        els.forEach((el) => { void mount(el); });
+      }
     }
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run);

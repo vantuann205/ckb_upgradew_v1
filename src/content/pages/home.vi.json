@@ -1,0 +1,112 @@
+{
+  "meta": {
+    "title": "CKB Upgrade Watch | Hiểu rủi ro nâng cấp script",
+    "description": "Kiểm tra tham chiếu CKB Script, ý nghĩa của hash type đối với thay đổi code và lưu script để xem lại."
+  },
+  "hero": {
+    "eyebrow": "Hiểu rõ hơn các thay đổi của CKB Script",
+    "title": "Biết tài sản của bạn phụ thuộc vào điều gì. ",
+    "titleMuted": "Trước khi đặt niềm tin.",
+    "description": "Kiểm tra code cell hiện tại và bằng chứng giao dịch của CKB Script, rồi lưu lại để kiểm tra thủ công về sau.",
+    "button": { "label": "Kiểm tra script" },
+    "backgroundAlt": "Tham chiếu CKB Script nối với code cell và lịch sử thay đổi",
+    "stats": [
+      { "value": "4 hash type", "label": "Nhận diện từ Script JSON" },
+      { "value": "Tra cứu trực tiếp", "label": "Type ID cell và bằng chứng lock hiện tại" },
+      { "value": "Chỉ đọc", "label": "Không kết nối ví hoặc tạo giao dịch" },
+      { "value": "Lưu cục bộ", "label": "Watchlist chỉ ở trong trình duyệt này" }
+    ]
+  },
+  "changes": {
+    "eyebrow": "Người nắm giữ có thể kiểm tra gì",
+    "title": "Hiểu script phụ thuộc vào điều gì",
+    "cards": [
+      {
+        "title": "Xem script tìm code như thế nào",
+        "description": "Data hash trỏ tới một mã băm nhị phân cụ thể. Type hash tìm code qua Type Script của một cell, nên code được tham chiếu có thể thay đổi.",
+        "imageAlt": "So sánh tham chiếu data hash cố định với type hash",
+        "panel": { "label": "KIỂM TRA THAM CHIẾU", "status": "4 LOẠI", "compare": "Mã băm nhị phân cố định và tham chiếu cell có thể thay thế" }
+      },
+      {
+        "title": "Biết quyền nâng cấp nằm ở đâu",
+        "description": "Lock của code cell hiện tại cho phép chi tiêu; Type Script của nó cũng ràng buộc đầu ra thay thế. Chỉ riêng lock không cho biết quyền kiểm soát thuộc một khóa, multisig hay logic tùy chỉnh.",
+        "imageAlt": "Code cell có lock cho phép chi tiêu và Type Script ràng buộc đầu ra thay thế",
+        "panel": { "label": "QUYỀN KIỂM SOÁT", "status": "CẦN KIỂM TRA TRÊN CHAIN", "message": "Đọc lock của code cell hiện tại trước khi đánh giá khả năng nâng cấp.", "tags": ["LOCK KIỂM SOÁT CHI TIÊU", "CÓ THỂ CÓ LOGIC TÙY CHỈNH"], "route": "SCRIPT JSON", "to": "LOCK CODE CELL" }
+      },
+      {
+        "title": "Theo dấu thay đổi bằng giao dịch",
+        "description": "Lịch sử hữu ích cần nối mỗi code cell bị thay thế với giao dịch và block của nó để kiểm tra thay đổi và thời điểm.",
+        "imageAlt": "Dòng thời gian từ code cell đầu tiên tới cell hiện tại",
+        "panel": { "label": "LỊCH SỬ THAY ĐỔI", "status": "TRA CỨU TRỰC TIẾP", "start": "TRIỂN KHAI", "end": "HIỆN TẠI", "message": "Lịch sử được lần theo đầu vào giao dịch; mỗi phiên bản có liên kết tới giao dịch.", "source": "GIAO DỊCH + BLOCK", "time": "XÁC MINH" }
+      },
+      {
+        "title": "Lưu các script bạn quan tâm",
+        "description": "Lưu script trên máy và tự chạy lại phép kiểm tra khi muốn. Chưa có theo dõi nền hoặc cảnh báo.",
+        "imageAlt": "Watchlist cục bộ cho CKB Script, kiểm tra thủ công và không có cảnh báo",
+        "panel": { "label": "DANH SÁCH THEO DÕI", "status": "BẢN XEM TRƯỚC", "rows": [{ "label": "Script đã lưu", "value": "Máy này" }, { "label": "Kiểm tra lại", "value": "Có sẵn" }, { "label": "Cảnh báo", "value": "Chưa có" }] }
+      }
+    ]
+  },
+  "how": {
+    "eyebrow": "Thử bản xem trước",
+    "title": "Từ Script JSON tới bước tiếp theo rõ ràng hơn",
+    "body": "Công cụ đọc Script và truy vấn dữ liệu CKB indexer hiện tại. Nó hiển thị lock và lịch sử giao dịch của code cell khi có thể xác minh; logic lock tùy chỉnh vẫn chưa được nhận diện.",
+    "steps": [
+      { "title": "Dán CKB Script", "description": "Dùng đối tượng Script có code_hash, hash_type và args. Ví dụ JoyID có thể tra cứu trên mainnet." },
+      { "title": "Hiểu tham chiếu", "description": "Công cụ phân biệt tham chiếu data cố định với type hash, rồi tìm Type ID code cell hiện tại khớp." },
+      { "title": "Lưu để xem lại", "description": "Lưu Script và network trong watchlist cục bộ, rồi tự chạy phân tích lại khi cần." },
+      { "title": "Tự kiểm tra bằng chứng", "description": "Mở giao dịch trong Explorer. Nhận diện một mẫu lock không đồng nghĩa xác minh danh tính hay kết luận an toàn." }
+    ]
+  },
+  "productScope": {
+    "eyebrow": "Phép kiểm tra này chứng minh được gì",
+    "title": "Một thử nghiệm cho người nắm giữ, với giới hạn rõ ràng",
+    "description": "MVP thử xem bằng chứng code cell và lịch sử nâng cấp có dễ hiểu và hữu ích không. Đây không phải kết luận bảo mật hay dịch vụ theo dõi nền.",
+    "currentTitle": "MVP hiện có",
+    "current": [
+      { "title": "Quét địa chỉ hoặc Script", "description": "Truy vấn live cell, dung lượng CKB và Script JSON từ indexer mainnet hoặc testnet đã chọn." },
+      { "title": "Kiểm tra code cell khớp", "description": "Với tham chiếu Type ID, hiển thị lock hiện tại và nhận diện mẫu chữ ký đơn tiêu chuẩn." },
+      { "title": "Theo dấu giao dịch", "description": "Theo tối đa 25 phiên bản cell và nối mỗi kết quả với giao dịch trên Explorer." },
+      { "title": "Hiển thị bằng chứng và giới hạn", "description": "Kết quả đánh dấu tìm kiếm chưa đủ, lock chưa rõ và lịch sử chưa thể lần theo đầy đủ." }
+    ],
+    "plannedTitle": "Chưa có trong prototype",
+    "planned": [
+      { "title": "Theo dõi nền", "description": "Theo dõi Script liên tục và phát hiện thay đổi khi không kiểm tra thủ công." },
+      { "title": "Thông báo", "description": "Chỉ gửi cảnh báo sau khi xác nhận nhu cầu, độ tin cậy khi gửi và yêu cầu riêng tư." },
+      { "title": "Giải thích lock tùy chỉnh", "description": "Giải thích multisig hoặc code lock bất kỳ. Logic chưa biết được hiển thị mà không đoán." },
+      { "title": "Lịch sử không giới hạn", "description": "Lịch sử dài hoặc phức tạp có thể dừng ở giới hạn truy vấn và được đánh dấu chưa đầy đủ." }
+    ]
+  },
+  "protocolNotes": {
+    "title": "Hiểu giới hạn\ncủa kết quả",
+    "items": [
+      { "statement": "Hash data, data1 hoặc data2 trỏ tới một mã băm nhị phân script cụ thể.", "source": "TÀI LIỆU CKB", "detail": "Tham chiếu nhị phân cố định" },
+      { "statement": "Type hash tìm code qua cell có Type Script khớp.", "source": "TÀI LIỆU CKB", "detail": "Code có thể được thay thế" },
+      { "statement": "Lock cho phép chi tiêu code cell; Type Script xác thực đầu ra thay thế.", "source": "KIỂM TRA LOCK", "detail": "Không suy đoán người kiểm soát" },
+      { "statement": "Ứng dụng tra cứu cell hiện tại nhưng không theo dõi thay đổi hoặc gửi cảnh báo nền.", "source": "GIỚI HẠN MVP", "detail": "Kiểm tra thủ công" }
+    ]
+  },
+  "faq": {
+    "eyebrow": "CÂU HỎI THƯỜNG GẶP",
+    "title": "Bản xem trước cho bạn biết gì và chưa biết gì",
+    "card": { "title": "Đọc quy tắc CKB", "text": "Xem giải thích chính thức về data hash, type hash và nâng cấp script.", "button": { "label": "Mở tài liệu CKB" } },
+    "items": [
+      { "q": "Type hash có chứng minh ai đó nâng cấp được script không?", "a": "Nó cho biết code hash được tìm qua cell có Type Script khớp. Lock cho phép chi tiêu, còn Type Script ràng buộc đầu ra thay thế. Công cụ hiển thị cả hai script trên chain nhưng không thể suy ra người kiểm soát thực tế từ logic lock lạ." },
+      { "q": "Trang này kiểm tra được mọi token hay dApp không?", "a": "Trang quét được địa chỉ CKB hoặc phân tích Script JSON. MVP tìm Type ID cell, báo dung lượng và script hiện tại, và theo tối đa 25 phiên bản cell. Nó không tính số dư token hoặc giải thích lock tùy ý." },
+      { "q": "Ví dụ có phải hợp đồng đã triển khai thật không?", "a": "Ví dụ type hash dùng code hash mainnet do JoyID công bố và truy vấn chain được chọn. Ví dụ data hash chỉ để minh họa, không tra cứu nhị phân thực tế." },
+      { "q": "Lưu script có tự theo dõi và báo động không?", "a": "Không. Script và network chỉ được lưu trong trình duyệt này. Bạn có thể tự chạy phân tích lại; chưa có theo dõi nền hay thông báo." },
+      { "q": "Script tôi dán có được gửi tới máy chủ không?", "a": "Script hoặc địa chỉ được gửi tới API của ứng dụng để truy vấn chỉ đọc qua nhà cung cấp CKB công khai đã chọn. Watchlist vẫn ở bộ nhớ cục bộ của trình duyệt. Đừng dán dữ liệu bí mật." },
+      { "q": "Code có thể thay thế nghĩa là tiền của tôi không an toàn?", "a": "Không thể kết luận chỉ từ đó. Loại tham chiếu không cho biết code làm gì, ai kiểm soát lock hoặc thay đổi có ảnh hưởng tới tài sản của bạn không. Hãy xem bằng chứng trước khi kết luận." }
+    ]
+  },
+  "sources": {
+    "eyebrow": "Kiểm tra tài liệu nguồn",
+    "title": "Xem quy tắc và đối chiếu công cụ khác",
+    "button": { "label": "Đọc quy trình nâng cấp" },
+    "items": [
+      { "title": "Data hash và type hash", "description": "Giải thích chính thức về tham chiếu nhị phân cố định, tham chiếu type hash và lý do cần kiểm tra lock của code cell.", "imageAlt": "Minh họa so sánh data hash với type hash" },
+      { "title": "Quy trình nâng cấp script được khuyến nghị", "description": "Cách dùng Type ID cell và lock script khi nâng cấp, cũng như đóng băng code về sau.", "imageAlt": "Lock code cell cho phép chi tiêu và Type Script ràng buộc đầu ra thay thế" },
+      { "title": "CKB Contract Flow", "description": "Công cụ mã nguồn mở hiện có về hành vi hợp đồng, chuyển đổi cell, giải mã giao dịch và tham chiếu triển khai.", "imageAlt": "Minh họa lịch sử triển khai code và bằng chứng giao dịch" }
+    ]
+  }
+}

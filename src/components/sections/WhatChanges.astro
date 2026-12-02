@@ -1,6 +1,6 @@
 ---
-import home from '../../content/pages/home.json';
-const { changes } = home;
+import { localizedHome } from '../../content/localized';
+const { changes } = localizedHome(Astro.url.pathname);
 const [queue, handover, overnight, ninety] = changes.cards;
 ---
 <section class="changes" id="what-changes" data-fx="carousel">
