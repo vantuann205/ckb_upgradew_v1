@@ -12,6 +12,7 @@ import { cachedLookup, guardRequest } from '../src/server/request-guard.ts'
 import { describeVmReference } from '../src/shared/vm-semantics.ts'
 import { lookupKnownScript } from '../src/shared/known-scripts.ts'
 import { matchPublishedBinary } from '../src/shared/binary-catalog.ts'
+import { decodeSinceHex } from '../src/shared/since-timelock.ts'
 
 const type = checkBrowserScript(sampleTypeScript)
 assert.equal(type.typeHashReference, true)
@@ -197,5 +198,22 @@ const sporeBin = matchPublishedBinary('0x4a4dce1df3dffff7f8b2cd7dff7303df3b6150c
 assert.equal(sporeBin.matched, true)
 assert.match(sporeBin.release_label ?? '', /Spore DOB/)
 assert.equal(matchPublishedBinary(`0x${'1'.repeat(64)}`).matched, false)
+
+const zeroSince = decodeSinceHex('0x0000000000000000')
+assert.equal(zeroSince.active, false)
+const relBlockSince = decodeSinceHex('0x0a00000000000080')
+assert.equal(relBlockSince.active, true)
+assert.equal(relBlockSince.mode, 'relative')
+assert.equal(relBlockSince.metric, 'block')
+assert.equal(relBlockSince.value, '10')
+const absEpochSince = decodeSinceHex('0x0500000000000020')
+assert.equal(absEpochSince.mode, 'absolute')
+assert.equal(absEpochSince.metric, 'epoch')
+assert.equal(absEpochSince.value, '5')
+const relTsSince = decodeSinceHex('0x60090000000000c0')
+assert.equal(relTsSince.mode, 'relative')
+assert.equal(relTsSince.metric, 'timestamp')
+assert.equal(relTsSince.value, '2400s')
+assert.throws(() => decodeSinceHex('0x1234'))
 
 console.log('Upgrade Watch parser, scan, chain analysis, history, ambiguity, and provider-error checks passed.')
