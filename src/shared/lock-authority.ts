@@ -1,5 +1,7 @@
 import { lookupKnownScript, type KnownNetwork } from './known-scripts.ts'
 import type { HashType } from './vm-semantics.ts'
+import { decodeSinceHex } from './since-timelock.ts'
+import { decodeMultisigFromWitness } from './multisig-witness.ts'
 
 export type LockAuthorityMode =
   | 'frozen'
@@ -162,4 +164,125 @@ export function detectEcosystemWalletLock(
   }
 
   return null
+}
+
+const MULTISIG_IDS = new Set(['Secp256k1Multisig', 'Secp256k1MultisigV2Beta', 'Secp256k1MultisigV2'])
+
+function parseOptionalSinceSuffix(argsHex: string) {
+  const clean = argsHex.toLowerCase().replace(/^0x/, '')
+  if (clean.length !== 56) return null
+  try {
+    return decodeSinceHex(`0x${clean.slice(40, 56)}`)
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Assess a CKB code cell lock using on-chain script bytes and optional upgrade witnesses.
+ */
+export function assessCodeCellLock(
+  lock: MinimalLockScript,
+  network: KnownNetwork,
+  upgradeWitnesses: string[] = [],
+): LockAuthorityDetails {
+  const burnOrOpen = detectBurnOrOpenLock(lock, network)
+  if (burnOrOpen) {
+    return {
+      ...burnOrOpen,
+      timelock: null,
+      multisig: null,
+      omnilock_auth_mode: null,
+    }
+  }
+
+  const argsLower = lock.args.toLowerCase()
+  const known = lookupKnownScript(lock, network)
+  const timelock = parseOptionalSinceSuffix(argsLower)
+
+  if (known?.id === 'Secp256k1Blake160' && (/^0x[\da-f]{40}$/.test(argsLower) || /^0x[\da-f]{56}$/.test(argsLower))) {
+    const hasActiveTimelock = Boolean(timelock?.active)
+    return {
+      authority_mode: 'single-sig',
+      known_id: known.id,
+      label: hasActiveTimelock ? 'Secp256k1 + Timelock' : 'Secp256k1 single-signature',
+      timelock,
+      multisig: null,
+      omnilock_auth_mode: null,
+      summary_en: hasActiveTimelock && timelock
+        ? `Recognized CKB single-signature lock with 28-byte args (${timelock.display_en}). The args value is a key fingerprint, not a verified real-world identity.`
+        : 'Recognized CKB single-signature lock. The args value is a key fingerprint, not a verified real-world identity.',
+      summary_vi: hasActiveTimelock && timelock
+        ? `Đã nhận diện lock chữ ký đơn CKB kèm 28-byte args (${timelock.display_vi}). Giá trị args là dấu vân tay khóa, không phải danh tính thực.`
+        : 'Đã nhận diện lock chữ ký đơn CKB. Giá trị args là dấu vân tay khóa, không phải danh tính thực đã xác minh.',
+    }
+  }
+
+  if (known && MULTISIG_IDS.has(known.id) && (/^0x[\da-f]{40}$/.test(argsLower) || /^0x[\da-f]{56}$/.test(argsLower))) {
+    const prefix20 = argsLower.slice(0, 42)
+    let verifiedMultisig: LockAuthorityDetails['multisig'] = null
+    for (const w of upgradeWitnesses) {
+      const decoded = decodeMultisigFromWitness(w, prefix20)
+      if (decoded) {
+        verifiedMultisig = {
+          verified: true,
+          threshold: decoded.threshold,
+          signers: decoded.signers,
+          require_first_n: decoded.require_first_n,
+        }
+        break
+      }
+    }
+    const mOfN = verifiedMultisig ? `${verifiedMultisig.threshold}-of-${verifiedMultisig.signers}` : 'M-of-N (threshold unrevealed on live cell)'
+    const mOfNVi = verifiedMultisig ? `${verifiedMultisig.threshold}-of-${verifiedMultisig.signers}` : 'M-of-N (chưa lộ ngưỡng từ live cell)'
+    const tlSuffixEn = timelock?.active ? ` ${timelock.display_en}.` : ''
+    const tlSuffixVi = timelock?.active ? ` ${timelock.display_vi}.` : ''
+    return {
+      authority_mode: 'multisig',
+      known_id: known.id,
+      label: verifiedMultisig ? `${known.label} (${verifiedMultisig.threshold}-of-${verifiedMultisig.signers})` : known.label,
+      timelock,
+      multisig: verifiedMultisig,
+      omnilock_auth_mode: null,
+      summary_en: verifiedMultisig
+        ? `Recognized ${known.label}: verified ${mOfN} multisig from historical upgrade transaction witness.${tlSuffixEn} Key holders remain pseudonymous.`
+        : `Recognized ${known.label} (${mOfN}). Threshold is only revealed on-chain when an input cell is spent.${tlSuffixEn}`,
+      summary_vi: verifiedMultisig
+        ? `Đã nhận diện ${known.label}: xác minh đa chữ ký ${mOfNVi} từ witness giao dịch nâng cấp trước đó.${tlSuffixVi} Danh tính người giữ khóa vẫn ẩn danh.`
+        : `Đã nhận diện ${known.label} (${mOfNVi}). Ngưỡng chữ ký chỉ lộ trên chain khi cell từng được chi tiêu.${tlSuffixVi}`,
+    }
+  }
+
+  const walletLock = detectEcosystemWalletLock(lock, network)
+  if (walletLock) {
+    return {
+      ...walletLock,
+      timelock: null,
+      multisig: null,
+    }
+  }
+
+  if (known) {
+    return {
+      authority_mode: 'ecosystem-wallet',
+      known_id: known.id,
+      label: known.label,
+      timelock: null,
+      multisig: null,
+      omnilock_auth_mode: null,
+      summary_en: `${known.label} script detected. ${known.summary_en}`,
+      summary_vi: `Đã nhận diện script ${known.label}. ${known.summary_vi}`,
+    }
+  }
+
+  return {
+    authority_mode: 'unknown',
+    known_id: null,
+    label: 'Custom / unclassified lock',
+    timelock: null,
+    multisig: null,
+    omnilock_auth_mode: null,
+    summary_en: 'Custom or unclassified lock. This report shows its on-chain script but does not identify its controller.',
+    summary_vi: 'Lock tùy chỉnh hoặc chưa phân loại. Báo cáo hiển thị script trên chain nhưng không xác định người kiểm soát.',
+  }
 }
