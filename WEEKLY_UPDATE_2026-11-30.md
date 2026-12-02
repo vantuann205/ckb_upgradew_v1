@@ -1,8 +1,8 @@
 # Weekly Progress Update
 
-**Author:** Daniel Đỗ  
-**Project:** CKB Upgrade Watch  
-**Reporting period:** November 30–December 2, 2026 (week in progress)
+- **Author:** Daniel Đỗ
+- **Project:** CKB Upgrade Watch
+- **Reporting period:** November 30–December 2, 2026 (week in progress)
 
 ## Completed
 
