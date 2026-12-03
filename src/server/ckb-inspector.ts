@@ -78,6 +78,7 @@ async function cellsForScript(
   mode: 'exact' | 'prefix',
   maximum: number,
   fetcher: RpcFetch,
+  order: 'asc' | 'desc' = 'asc',
 ) {
   const cells: Json[] = []
   let cursor: string | undefined
@@ -85,7 +86,7 @@ async function cellsForScript(
     const limit = Math.min(PAGE_LIMIT, maximum - cells.length)
     const page = await rpc<{ objects: Json[]; last_cursor: string }>(endpoint, 'get_cells', [
       { script, script_type: scriptType, script_search_mode: mode, with_data: false },
-      'asc', `0x${limit.toString(16)}`, ...(cursor ? [cursor] : []),
+      order, `0x${limit.toString(16)}`, ...(cursor ? [cursor] : []),
     ], fetcher)
     if (!Array.isArray(page?.objects)) throw new InspectError('The CKB indexer returned an unexpected cell page.', 502)
     cells.push(...page.objects)
@@ -243,7 +244,7 @@ export async function analyzeScript(input: { script: unknown; network: unknown }
 
   const config = NETWORKS[network]
   const typeIdScript = { code_hash: TYPE_ID_CODE_HASH, hash_type: 'type', args: '0x' }
-  const indexed = await cellsForScript(config.indexer, typeIdScript, 'type', 'prefix', TYPE_ID_CELL_LIMIT, fetcher)
+  const indexed = await cellsForScript(config.indexer, typeIdScript, 'type', 'prefix', TYPE_ID_CELL_LIMIT, fetcher, 'desc')
   const matches = indexed.cells.filter((cell) => {
     const type = toScript(cell.output.type)
     return type && scriptHash(type) === script.code_hash
