@@ -1,5 +1,8 @@
 import { ccc } from '@ckb-ccc/ccc'
 import { lookupKnownScript } from '../shared/known-scripts.ts'
+import { describeVmReference } from '../shared/vm-semantics.ts'
+import { matchPublishedBinary } from '../shared/binary-catalog.ts'
+import { assessCodeCellLock } from '../shared/lock-authority.ts'
 import { unpackDepGroupOutPoints } from './dep-group.ts'
 
 export type Network = 'mainnet' | 'testnet'
@@ -343,6 +346,8 @@ async function resolveFromHintTransaction(
 export async function analyzeScript(input: { script: unknown; network: unknown; hint_tx_hash?: unknown }, fetcher: RpcFetch = fetch) {
   const network = getNetwork(input.network)
   const script = parseScript(input.script)
+  const vmInfo = describeVmReference(script.hash_type)
+  const knownScript = lookupKnownScript(script, network)
   const hintTxHash = typeof input.hint_tx_hash === 'string' && input.hint_tx_hash.trim() !== ''
     ? parseTxHash(input.hint_tx_hash, 'Hint transaction hash')
     : null
@@ -354,6 +359,9 @@ export async function analyzeScript(input: { script: unknown; network: unknown; 
       network,
       script,
       reference: 'fixed' as const,
+      known_script: knownScript,
+      vm_info: vmInfo,
+      published_binary: matchPublishedBinary(script.code_hash),
       summary: 'This hash type points to a specific code data hash. A replacement binary has a different hash.',
       code_cell: null,
       history: { versions: [], complete: true, reason: null },
@@ -364,7 +372,6 @@ export async function analyzeScript(input: { script: unknown; network: unknown; 
   }
 
   const config = NETWORKS[network]
-  const knownScript = lookupKnownScript(script, network)
   let resolutionMethod: 'tx-hint' | 'known-type-id' | 'type-id-scan' = 'type-id-scan'
   let indexed: { cells: Json[]; truncated: boolean }
   let matches: Json[]
@@ -395,10 +402,13 @@ export async function analyzeScript(input: { script: unknown; network: unknown; 
     network,
     script,
     reference: 'type' as const,
+    known_script: knownScript,
+    vm_info: vmInfo,
+    published_binary: null,
     summary: 'More than one live Type ID code cell matched this script hash. The report cannot choose which lock or history is authoritative.',
     code_cell: null,
     history: { versions: [], complete: false, reason: 'Multiple matching live code cells were found.' },
-    search: { cells_checked: indexed.cells.length, complete: !indexed.truncated, block_number: indexerTip?.block_number ?? null, block_hash: indexerTip?.block_hash ?? null },
+    search: { cells_checked: indexed.cells.length, complete: !indexed.truncated, resolution_method: resolutionMethod, block_number: indexerTip?.block_number ?? null, block_hash: indexerTip?.block_hash ?? null },
   }
   const match = matches[0]
   if (!match) return {
@@ -406,17 +416,24 @@ export async function analyzeScript(input: { script: unknown; network: unknown; 
     network,
     script,
     reference: 'type' as const,
+    known_script: knownScript,
+    vm_info: vmInfo,
+    published_binary: null,
     summary: indexed.truncated
       ? 'No matching Type ID code cell was found within the search limit. This is not proof that no matching cell exists.'
       : 'No live Type ID code cell with this hash was found. The reference may use a custom Type Script that this MVP cannot resolve.',
     code_cell: null,
     history: { versions: [], complete: false, reason: 'No matching live Type ID code cell was verified.' },
-    search: { cells_checked: indexed.cells.length, complete: !indexed.truncated, block_number: indexerTip?.block_number ?? null, block_hash: indexerTip?.block_hash ?? null },
+    search: { cells_checked: indexed.cells.length, complete: !indexed.truncated, resolution_method: resolutionMethod, block_number: indexerTip?.block_number ?? null, block_hash: indexerTip?.block_hash ?? null },
   }
 
   const typeScript = parseScript(match.output.type)
   const history = await traceHistory(network, match, typeScript, fetcher)
   const current = history.history.at(-1)
+  const parsedLock = parseScript(match.output.lock)
+  const lockDetails = assessCodeCellLock(parsedLock, network, history.upgrade_witnesses)
+  const currentDataHash: string | null = current?.data_hash ?? null
+  const publishedBinary = matchPublishedBinary(currentDataHash)
   const differences = history.history.slice(1).map((version, index) => ({
     from: history.history[index].data_hash,
     to: version.data_hash,
@@ -428,18 +445,24 @@ export async function analyzeScript(input: { script: unknown; network: unknown; 
     network,
     script,
     reference: 'type' as const,
+    known_script: knownScript,
+    vm_info: vmInfo,
+    published_binary: publishedBinary,
     summary: 'A live code cell using the matching Type ID was found. Its lock authorizes spending; its Type Script also constrains replacement outputs.',
     code_cell: {
       out_point: match.out_point,
       block_number: match.block_number,
       capacity_shannons: BigInt(match.output.capacity).toString(),
-      lock: parseScript(match.output.lock),
-      lock_assessment: match.output.lock.code_hash === '0x9bd7e06f3ecf4be0f2fcd2188b23f1b9fcc88e5d4b65a8637b17723bbda3cce8' && match.output.lock.hash_type === 'type' && /^0x[\da-f]{40}$/i.test(match.output.lock.args)
-        ? 'Recognized CKB single-signature lock. The args value is a key fingerprint, not a verified real-world identity.'
-        : 'Custom or unclassified lock. This report shows its on-chain script but does not identify its controller.',
+      lock: parsedLock,
+      lock_hash: scriptHash(parsedLock),
+      lock_assessment: lockDetails.summary_en,
+      lock_details: lockDetails,
+      data_bytes: typeof current?.data_bytes === 'number' ? current.data_bytes : null,
     },
     history: { versions: history.history, changes: differences, complete: history.complete, reason: history.reason },
     search: { cells_checked: indexed.cells.length, complete: !indexed.truncated, resolution_method: resolutionMethod, block_number: indexerTip?.block_number ?? null, block_hash: indexerTip?.block_hash ?? null },
-    current_data_hash: current?.data_hash ?? null,
+    current_data_hash: currentDataHash,
+    current_binary_bytes: typeof current?.data_bytes === 'number' ? current.data_bytes : null,
+    hint_tx_hash: hintTxHash,
   }
 }
