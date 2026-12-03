@@ -1,4 +1,5 @@
 import { ccc } from '@ckb-ccc/ccc'
+import { lookupKnownScript } from '../shared/known-scripts.ts'
 
 export type Network = 'mainnet' | 'testnet'
 export type Script = { code_hash: string; hash_type: 'data' | 'data1' | 'data2' | 'type'; args: string }
@@ -243,12 +244,26 @@ export async function analyzeScript(input: { script: unknown; network: unknown }
   }
 
   const config = NETWORKS[network]
-  const typeIdScript = { code_hash: TYPE_ID_CODE_HASH, hash_type: 'type', args: '0x' }
-  const indexed = await cellsForScript(config.indexer, typeIdScript, 'type', 'prefix', TYPE_ID_CELL_LIMIT, fetcher, 'desc')
-  const matches = indexed.cells.filter((cell) => {
-    const type = toScript(cell.output.type)
-    return type && scriptHash(type) === script.code_hash
-  })
+  const knownScript = lookupKnownScript(script, network)
+  let resolutionMethod: 'known-type-id' | 'type-id-scan' = 'type-id-scan'
+  let indexed: { cells: Json[]; truncated: boolean }
+  let matches: Json[]
+
+  if (knownScript?.type_id_script) {
+    resolutionMethod = 'known-type-id'
+    indexed = await cellsForScript(config.indexer, knownScript.type_id_script, 'type', 'exact', 5, fetcher, 'desc')
+    matches = indexed.cells.filter((cell) => {
+      const type = toScript(cell.output.type)
+      return type && scriptHash(type) === script.code_hash
+    })
+  } else {
+    const typeIdScript = { code_hash: TYPE_ID_CODE_HASH, hash_type: 'type', args: '0x' }
+    indexed = await cellsForScript(config.indexer, typeIdScript, 'type', 'prefix', TYPE_ID_CELL_LIMIT, fetcher, 'desc')
+    matches = indexed.cells.filter((cell) => {
+      const type = toScript(cell.output.type)
+      return type && scriptHash(type) === script.code_hash
+    })
+  }
   const indexerTip = await rpc<{ block_number: string; block_hash: string }>(config.indexer, 'get_indexer_tip', [], fetcher).catch(() => null)
   if (matches.length > 1) return {
     kind: 'script' as const,
@@ -299,7 +314,7 @@ export async function analyzeScript(input: { script: unknown; network: unknown }
         : 'Custom or unclassified lock. This report shows its on-chain script but does not identify its controller.',
     },
     history: { versions: history.history, changes: differences, complete: history.complete, reason: history.reason },
-    search: { cells_checked: indexed.cells.length, complete: !indexed.truncated, block_number: indexerTip?.block_number ?? null, block_hash: indexerTip?.block_hash ?? null },
+    search: { cells_checked: indexed.cells.length, complete: !indexed.truncated, resolution_method: resolutionMethod, block_number: indexerTip?.block_number ?? null, block_hash: indexerTip?.block_hash ?? null },
     current_data_hash: current?.data_hash ?? null,
   }
 }
