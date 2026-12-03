@@ -9,6 +9,7 @@ import {
 import { checkCkbScript as checkBrowserScript, sampleImmutableScript, sampleTypeScript } from '../src/upgrade-watch.ts'
 import { mergeSaved, normalizeSaved, parseShare, shareUrl } from '../src/watch-v2.ts'
 import { cachedLookup, guardRequest } from '../src/server/request-guard.ts'
+import { unpackDepGroupOutPoints } from '../src/server/dep-group.ts'
 import { describeVmReference } from '../src/shared/vm-semantics.ts'
 import { lookupKnownScript } from '../src/shared/known-scripts.ts'
 import { matchPublishedBinary } from '../src/shared/binary-catalog.ts'
@@ -271,5 +272,19 @@ assert.equal(omniEvm.authority_mode, 'ecosystem-wallet')
 assert.match(omniEvm.omnilock_auth_mode ?? '', /Ethereum/)
 const customLock = assessCodeCellLock({ code_hash: `0x${'e'.repeat(64)}`, hash_type: 'data1', args: '0x1234' }, 'mainnet')
 assert.equal(customLock.authority_mode, 'unknown')
+
+{
+  const op1 = ccc.OutPoint.from({ txHash: `0x${'11'.repeat(32)}`, index: 0 })
+  const op2 = ccc.OutPoint.from({ txHash: `0x${'22'.repeat(32)}`, index: 3 })
+  const encodedDepGroup = ccc.hexFrom(ccc.mol.fixedItemVec(ccc.OutPoint).encode([op1, op2]))
+  const unpacked = unpackDepGroupOutPoints(encodedDepGroup)
+  assert.equal(unpacked.length, 2)
+  assert.equal(unpacked[0].tx_hash, `0x${'11'.repeat(32)}`)
+  assert.equal(unpacked[0].index, '0x0')
+  assert.equal(unpacked[1].tx_hash, `0x${'22'.repeat(32)}`)
+  assert.equal(unpacked[1].index, '0x3')
+  assert.deepEqual(unpackDepGroupOutPoints('0x010000001234'), [])
+  assert.deepEqual(unpackDepGroupOutPoints('invalid'), [])
+}
 
 console.log('Upgrade Watch parser, scan, chain analysis, history, ambiguity, and provider-error checks passed.')
