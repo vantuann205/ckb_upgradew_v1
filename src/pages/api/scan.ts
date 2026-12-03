@@ -9,7 +9,7 @@ export const POST: APIRoute = async ({ request }) => {
     const body = await request.text()
     if (body.length > 16_384) throw new InspectError('Request is too large.', 413)
     const payload = JSON.parse(body)
-    guardRequest(`scan:${requestIdentity(request)}`)
+    guardRequest(`scan:${requestIdentity(request)}`, Date.now(), 60)
     if (payload.network !== 'mainnet' && payload.network !== 'testnet') throw new InspectError('Choose mainnet or testnet.')
     if (typeof payload.address !== 'string' || payload.address.length > 200) throw new InspectError('Enter a valid CKB address.')
     const address = payload.address.trim()

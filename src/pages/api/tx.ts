@@ -9,7 +9,7 @@ export const POST: APIRoute = async ({ request }) => {
     const body = await request.text()
     if (body.length > 16_384) throw new InspectError('Request is too large.', 413)
     const payload = JSON.parse(body)
-    guardRequest(`tx:${requestIdentity(request)}`)
+    guardRequest(`tx:${requestIdentity(request)}`, Date.now(), 60)
     if (payload.network !== 'mainnet' && payload.network !== 'testnet') throw new InspectError('Choose mainnet or testnet.')
     const txHash = parseTxHash(payload.tx_hash)
     return Response.json(await cachedLookup(`tx:${payload.network}:${txHash}`, () => inspectTransaction({ network: payload.network, tx_hash: txHash })))
