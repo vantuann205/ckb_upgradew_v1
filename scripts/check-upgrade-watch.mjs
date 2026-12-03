@@ -425,4 +425,102 @@ assert.equal(customLock.authority_mode, 'unknown')
   assert.equal(hintReport.code_cell?.lock_details.multisig?.signers, 2)
 }
 
+{
+  // Test inspectTransaction with dep_group unpacking + input/output grouping
+  const depGroupTxHash = `0x${'12'.repeat(32)}`
+  const codeDepTxHash = `0x${'34'.repeat(32)}`
+  const inputTxHash = `0x${'56'.repeat(32)}`
+  const targetTxHash = `0x${'78'.repeat(32)}`
+  const codeData = '0x001122334455'
+  const codeDataHash = ccc.hashCkb(ccc.bytesFrom(codeData)).toLowerCase()
+  const depGroupPayload = ccc.hexFrom(ccc.mol.fixedItemVec(ccc.OutPoint).encode([
+    ccc.OutPoint.from({ txHash: codeDepTxHash, index: 0 }),
+  ]))
+  const customOutType = { code_hash: codeDataHash, hash_type: 'data2', args: '0x01' }
+  const txReport = await inspectTransaction({ tx_hash: targetTxHash, network: 'mainnet' }, async (_url, init) => {
+    const req = JSON.parse(init.body)
+    if (req.method !== 'get_transaction') throw new Error(`Unexpected ${req.method}`)
+    const h = req.params[0]
+    if (h === targetTxHash) {
+      return Response.json({
+        id: req.id,
+        result: {
+          transaction: {
+            hash: targetTxHash,
+            cell_deps: [{ out_point: { tx_hash: depGroupTxHash, index: '0x0' }, dep_type: 'dep_group' }],
+            inputs: [{ previous_output: { tx_hash: inputTxHash, index: '0x0' } }],
+            outputs: [{ capacity: '0x174876e800', lock: secpLock, type: customOutType }],
+            outputs_data: ['0x'],
+            witnesses: [],
+          },
+          tx_status: { status: 'committed', block_number: '0x400', block_hash: targetTxHash },
+        },
+      })
+    }
+    if (h === depGroupTxHash) {
+      return Response.json({
+        id: req.id,
+        result: {
+          transaction: {
+            hash: depGroupTxHash,
+            outputs: [{ capacity: '0x1', lock: secpLock, type: null }],
+            outputs_data: [depGroupPayload],
+          },
+          tx_status: { status: 'committed', block_number: '0x10' },
+        },
+      })
+    }
+    if (h === codeDepTxHash) {
+      return Response.json({
+        id: req.id,
+        result: {
+          transaction: {
+            hash: codeDepTxHash,
+            outputs: [{ capacity: '0x1', lock: secpLock, type: null }],
+            outputs_data: [codeData],
+          },
+          tx_status: { status: 'committed', block_number: '0x11' },
+        },
+      })
+    }
+    if (h === inputTxHash) {
+      return Response.json({
+        id: req.id,
+        result: {
+          transaction: {
+            hash: inputTxHash,
+            outputs: [{ capacity: '0x174876e800', lock: secpLock, type: null }],
+            outputs_data: ['0x'],
+          },
+          tx_status: { status: 'committed', block_number: '0x399' },
+        },
+      })
+    }
+    throw new Error(`Unknown tx ${h}`)
+  })
+  assert.equal(txReport.kind, 'transaction')
+  assert.equal(txReport.code_deps.length, 1)
+  assert.equal(txReport.code_deps[0].data_bytes, 6)
+  const outTypeRow = txReport.scripts.find((s) => s.role === 'output-type')
+  assert.ok(outTypeRow)
+  assert.equal(outTypeRow.vm_info.vm_version, 'CKB-VM v2')
+  assert.equal(outTypeRow.matched_code_cell?.data_hash, codeDataHash)
+
+  // Test cachedLookup in-flight coalescing
+  let inflightCalls = 0
+  const [a, b] = await Promise.all([
+    cachedLookup('coalesce-key', async () => {
+      await new Promise((r) => setTimeout(r, 15))
+      return ++inflightCalls
+    }),
+    cachedLookup('coalesce-key', async () => {
+      await new Promise((r) => setTimeout(r, 15))
+      return ++inflightCalls
+    }),
+  ])
+  assert.equal(a, 1)
+  assert.equal(b, 1)
+  assert.equal(inflightCalls, 1)
+}
+
 console.log('Upgrade Watch parser, scan, chain analysis, history, ambiguity, and provider-error checks passed.')
