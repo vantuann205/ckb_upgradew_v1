@@ -167,6 +167,7 @@ function scriptHash(script: Script) {
 
 async function traceHistory(network: Network, first: Json, typeScript: Script, fetcher: RpcFetch) {
   const history: Json[] = []
+  const upgradeWitnesses: string[] = []
   const targetHash = scriptHash(typeScript)
   let current = first
   const seen = new Set<string>()
@@ -189,7 +190,7 @@ async function traceHistory(network: Network, first: Json, typeScript: Script, f
     if (seen.has(key)) break
     seen.add(key)
     const resultPromise = readCachedTransaction(outPoint.tx_hash)
-    if (!resultPromise) return { history: history.reverse(), complete: false, reason: 'History search stopped at the 100-request limit.' }
+    if (!resultPromise) return { history: history.reverse(), upgrade_witnesses: upgradeWitnesses, complete: false, reason: 'History search stopped at the 100-request limit.' }
     const result = await resultPromise
     if (!result) break
     const tx = result.transaction
@@ -197,28 +198,36 @@ async function traceHistory(network: Network, first: Json, typeScript: Script, f
     const output = tx.outputs[index]
     const data = tx.outputs_data[index]
     if (!output || !data || !output.type || scriptHash(parseScript(output.type)) !== targetHash) break
+    const rawBytes = ccc.bytesFrom(data)
     history.push({
       out_point: outPoint,
       transaction_hash: tx.hash,
       block_number: result.tx_status.block_number,
-      data_hash: ccc.hashCkb(ccc.bytesFrom(data)).toLowerCase(),
+      data_hash: ccc.hashCkb(rawBytes).toLowerCase(),
+      data_bytes: rawBytes.length,
       lock: parseScript(output.lock),
     })
 
     let previous: Json | null = null
     const inputs = tx.inputs as Json[]
+    const witnesses: string[] = Array.isArray(tx.witnesses) ? tx.witnesses : []
     for (let offset = 0; offset < inputs.length; offset += 25) {
       const batch = inputs.slice(offset, offset + 25)
       const requests = batch.map((input) => readCachedTransaction(input.previous_output.tx_hash))
-      if (requests.some((request) => request === null)) return { history: history.reverse(), complete: false, reason: 'History search stopped at the 100-request limit.' }
+      if (requests.some((request) => request === null)) return { history: history.reverse(), upgrade_witnesses: upgradeWitnesses, complete: false, reason: 'History search stopped at the 100-request limit.' }
       const previousTransactions = await Promise.all(requests as Promise<Json | null>[])
-      for (const [index, previousTx] of previousTransactions.entries()) {
-        const candidate = batch[index].previous_output
+      for (const [idx, previousTx] of previousTransactions.entries()) {
+        const candidate = batch[idx].previous_output
         const previousOutput = previousTx?.transaction.outputs[Number(BigInt(candidate.index))]
         const previousType = toScript(previousOutput?.type)
         if (previousType && scriptHash(previousType) === targetHash) {
-          if (previous) return { history: history.reverse(), complete: false, reason: 'More than one predecessor matched this Type Script.' }
+          if (previous) return { history: history.reverse(), upgrade_witnesses: upgradeWitnesses, complete: false, reason: 'More than one predecessor matched this Type Script.' }
           previous = { out_point: candidate }
+          const inputWitness = witnesses[offset + idx]
+          if (typeof inputWitness === 'string' && inputWitness.length > 10) upgradeWitnesses.push(inputWitness)
+          for (const w of witnesses) {
+            if (typeof w === 'string' && w.length > 10 && w !== inputWitness) upgradeWitnesses.push(w)
+          }
         }
       }
     }
@@ -226,9 +235,9 @@ async function traceHistory(network: Network, first: Json, typeScript: Script, f
     current = previous
   }
 
-  if (history.length === HISTORY_LIMIT) return { history: history.reverse(), complete: false, reason: 'History search stopped at the 25-version limit.' }
+  if (history.length === HISTORY_LIMIT) return { history: history.reverse(), upgrade_witnesses: upgradeWitnesses, complete: false, reason: 'History search stopped at the 25-version limit.' }
   const ordered = history.reverse()
-  return { history: ordered, complete, reason: complete ? null : 'The full replacement history could not be verified.' }
+  return { history: ordered, upgrade_witnesses: upgradeWitnesses, complete, reason: complete ? null : 'The full replacement history could not be verified.' }
 }
 
 export function parseTxHash(value: unknown, label = 'Transaction hash'): string {
