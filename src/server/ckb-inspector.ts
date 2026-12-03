@@ -1,5 +1,6 @@
 import { ccc } from '@ckb-ccc/ccc'
 import { lookupKnownScript } from '../shared/known-scripts.ts'
+import { unpackDepGroupOutPoints } from './dep-group.ts'
 
 export type Network = 'mainnet' | 'testnet'
 export type Script = { code_hash: string; hash_type: 'data' | 'data1' | 'data2' | 'type'; args: string }
@@ -230,26 +231,141 @@ async function traceHistory(network: Network, first: Json, typeScript: Script, f
   return { history: ordered, complete, reason: complete ? null : 'The full replacement history could not be verified.' }
 }
 
-export async function analyzeScript(input: { script: unknown; network: unknown }, fetcher: RpcFetch = fetch) {
+export function parseTxHash(value: unknown, label = 'Transaction hash'): string {
+  if (typeof value !== 'string' || !/^0x[\da-fA-F]{64}$/.test(value.trim())) {
+    throw new InspectError(`${label} must be 32 bytes written as 0x followed by 64 hex characters.`)
+  }
+  return value.trim().toLowerCase()
+}
+
+async function resolveFromHintTransaction(
+  network: Network,
+  script: Script,
+  hintTxHash: string,
+  fetcher: RpcFetch,
+): Promise<{
+  typeMatchCells: Json[] | null
+  fixedBinaryBytes: number | null
+  fixedOutPoint: Json | null
+}> {
+  const txCache = new Map<string, Promise<Json | null>>()
+  const fetchTx = (hash: string) => {
+    const key = hash.toLowerCase()
+    const hit = txCache.get(key)
+    if (hit) return hit
+    const p = readTransaction(network, key, fetcher)
+    txCache.set(key, p)
+    return p
+  }
+
+  const root = await fetchTx(hintTxHash)
+  if (!root) return { typeMatchCells: null, fixedBinaryBytes: null, fixedOutPoint: null }
+  const tx = root.transaction
+  const outputs: Json[] = Array.isArray(tx.outputs) ? tx.outputs : []
+  const outputsData: string[] = Array.isArray(tx.outputs_data) ? tx.outputs_data : []
+
+  const checkCell = (output: Json | undefined, dataHex: string | undefined, outPoint: Json) => {
+    if (!output) return { matchedType: null as Script | null, matchedFixedBytes: null as number | null, outPoint }
+    if (script.hash_type === 'type') {
+      const type = toScript(output.type)
+      if (type && scriptHash(type) === script.code_hash) {
+        return { matchedType: type, matchedFixedBytes: null, outPoint }
+      }
+    } else if (typeof dataHex === 'string' && /^0x(?:[\da-fA-F]{2})*$/.test(dataHex)) {
+      const bytes = ccc.bytesFrom(dataHex)
+      if (ccc.hashCkb(bytes).toLowerCase() === script.code_hash) {
+        return { matchedType: null, matchedFixedBytes: bytes.length, outPoint }
+      }
+    }
+    return { matchedType: null, matchedFixedBytes: null, outPoint }
+  }
+
+  for (let i = 0; i < outputs.length; i++) {
+    const res = checkCell(outputs[i], outputsData[i], { tx_hash: hintTxHash, index: `0x${i.toString(16)}` })
+    if (res.matchedType) {
+      const found = await cellsForScript(NETWORKS[network].indexer, res.matchedType, 'type', 'exact', 5, fetcher, 'desc')
+      return { typeMatchCells: found.cells, fixedBinaryBytes: null, fixedOutPoint: null }
+    }
+    if (res.matchedFixedBytes !== null) {
+      return { typeMatchCells: null, fixedBinaryBytes: res.matchedFixedBytes, fixedOutPoint: res.outPoint }
+    }
+  }
+
+  const cellDeps: Json[] = Array.isArray(tx.cell_deps) ? tx.cell_deps.slice(0, 32) : []
+  for (const dep of cellDeps) {
+    const op = dep?.out_point
+    if (!op?.tx_hash) continue
+    const depTx = await fetchTx(op.tx_hash)
+    if (!depTx) continue
+    const idx = Number(BigInt(op.index ?? '0x0'))
+    const depOut = depTx.transaction?.outputs?.[idx]
+    const depData = depTx.transaction?.outputs_data?.[idx]
+
+    if (dep.dep_type === 'dep_group' && typeof depData === 'string') {
+      const innerOps = unpackDepGroupOutPoints(depData).slice(0, 16)
+      for (const inner of innerOps) {
+        const innerTx = await fetchTx(inner.tx_hash)
+        const innerIdx = Number(BigInt(inner.index))
+        const res = checkCell(innerTx?.transaction?.outputs?.[innerIdx], innerTx?.transaction?.outputs_data?.[innerIdx], inner)
+        if (res.matchedType) {
+          const found = await cellsForScript(NETWORKS[network].indexer, res.matchedType, 'type', 'exact', 5, fetcher, 'desc')
+          return { typeMatchCells: found.cells, fixedBinaryBytes: null, fixedOutPoint: null }
+        }
+        if (res.matchedFixedBytes !== null) {
+          return { typeMatchCells: null, fixedBinaryBytes: res.matchedFixedBytes, fixedOutPoint: res.outPoint }
+        }
+      }
+      continue
+    }
+
+    const res = checkCell(depOut, depData, op)
+    if (res.matchedType) {
+      const found = await cellsForScript(NETWORKS[network].indexer, res.matchedType, 'type', 'exact', 5, fetcher, 'desc')
+      return { typeMatchCells: found.cells, fixedBinaryBytes: null, fixedOutPoint: null }
+    }
+    if (res.matchedFixedBytes !== null) {
+      return { typeMatchCells: null, fixedBinaryBytes: res.matchedFixedBytes, fixedOutPoint: res.outPoint }
+    }
+  }
+
+  return { typeMatchCells: null, fixedBinaryBytes: null, fixedOutPoint: null }
+}
+
+export async function analyzeScript(input: { script: unknown; network: unknown; hint_tx_hash?: unknown }, fetcher: RpcFetch = fetch) {
   const network = getNetwork(input.network)
   const script = parseScript(input.script)
-  if (script.hash_type !== 'type') return {
-    kind: 'script' as const,
-    network,
-    script,
-    reference: 'fixed' as const,
-    summary: 'This hash type points to a specific code data hash. A replacement binary has a different hash.',
-    code_cell: null,
-    history: { versions: [], complete: true, reason: null },
+  const hintTxHash = typeof input.hint_tx_hash === 'string' && input.hint_tx_hash.trim() !== ''
+    ? parseTxHash(input.hint_tx_hash, 'Hint transaction hash')
+    : null
+
+  if (script.hash_type !== 'type') {
+    const hintResolved = hintTxHash ? await resolveFromHintTransaction(network, script, hintTxHash, fetcher) : null
+    return {
+      kind: 'script' as const,
+      network,
+      script,
+      reference: 'fixed' as const,
+      summary: 'This hash type points to a specific code data hash. A replacement binary has a different hash.',
+      code_cell: null,
+      history: { versions: [], complete: true, reason: null },
+      hint_tx_hash: hintTxHash,
+      current_binary_bytes: hintResolved?.fixedBinaryBytes ?? null,
+      hint_out_point: hintResolved?.fixedOutPoint ?? null,
+    }
   }
 
   const config = NETWORKS[network]
   const knownScript = lookupKnownScript(script, network)
-  let resolutionMethod: 'known-type-id' | 'type-id-scan' = 'type-id-scan'
+  let resolutionMethod: 'tx-hint' | 'known-type-id' | 'type-id-scan' = 'type-id-scan'
   let indexed: { cells: Json[]; truncated: boolean }
   let matches: Json[]
 
-  if (knownScript?.type_id_script) {
+  const hintResolved = hintTxHash ? await resolveFromHintTransaction(network, script, hintTxHash, fetcher) : null
+  if (hintResolved?.typeMatchCells && hintResolved.typeMatchCells.length > 0) {
+    resolutionMethod = 'tx-hint'
+    indexed = { cells: hintResolved.typeMatchCells, truncated: false }
+    matches = hintResolved.typeMatchCells
+  } else if (knownScript?.type_id_script) {
     resolutionMethod = 'known-type-id'
     indexed = await cellsForScript(config.indexer, knownScript.type_id_script, 'type', 'exact', 5, fetcher, 'desc')
     matches = indexed.cells.filter((cell) => {
