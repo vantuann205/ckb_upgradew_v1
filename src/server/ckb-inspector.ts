@@ -480,3 +480,184 @@ export async function analyzeScript(input: { script: unknown; network: unknown; 
     hint_tx_hash: hintTxHash,
   }
 }
+
+const TX_MAX_DEPS = 32
+const TX_MAX_INPUT_TXS = 20
+
+export async function inspectTransaction(input: { tx_hash: unknown; network: unknown }, fetcher: RpcFetch = fetch) {
+  const network = getNetwork(input.network)
+  const txHash = parseTxHash(input.tx_hash)
+  const txCache = new Map<string, Promise<Json | null>>()
+
+  const fetchAnyTx = (hash: string) => {
+    const key = hash.toLowerCase()
+    const hit = txCache.get(key)
+    if (hit) return hit
+    const p = rpc<Json | null>(NETWORKS[network].rpc, 'get_transaction', [key], fetcher)
+      .then((res) => (res?.transaction ? res : null))
+    txCache.set(key, p)
+    return p
+  }
+
+  const root = await fetchAnyTx(txHash)
+  if (!root?.transaction) {
+    throw new InspectError('Transaction was not found on the selected CKB network.', 404)
+  }
+
+  const tx = root.transaction
+  const rawCellDeps: Json[] = Array.isArray(tx.cell_deps) ? tx.cell_deps : []
+  const rawInputs: Json[] = Array.isArray(tx.inputs) ? tx.inputs : []
+  const rawOutputs: Json[] = Array.isArray(tx.outputs) ? tx.outputs : []
+  const witnesses: string[] = Array.isArray(tx.witnesses) ? tx.witnesses : []
+
+  const resolvedDeps: Json[] = []
+  let truncatedDeps = rawCellDeps.length > TX_MAX_DEPS
+
+  const pushCodeDep = (depOut: Json | undefined, depData: unknown, outPoint: Json, depType: string, viaDepGroup: Json | null) => {
+    if (!depOut) return
+    const lock = toScript(depOut.lock)
+    const type = toScript(depOut.type)
+    const bytes = typeof depData === 'string' && /^0x(?:[\da-fA-F]{2})*$/.test(depData) ? ccc.bytesFrom(depData) : new Uint8Array(0)
+    const dataHash = ccc.hashCkb(bytes).toLowerCase()
+    resolvedDeps.push({
+      out_point: outPoint,
+      dep_type: depType,
+      via_dep_group: viaDepGroup,
+      data_hash: dataHash,
+      data_bytes: bytes.length,
+      type_hash: type ? scriptHash(type) : null,
+      type,
+      lock,
+      lock_details: lock ? assessCodeCellLock(lock, network) : null,
+      published_binary: matchPublishedBinary(dataHash),
+    })
+  }
+
+  for (const dep of rawCellDeps.slice(0, TX_MAX_DEPS)) {
+    const op = dep?.out_point
+    if (!op?.tx_hash) continue
+    const depTx = await fetchAnyTx(op.tx_hash)
+    if (!depTx?.transaction) continue
+    const idx = Number(BigInt(op.index ?? '0x0'))
+    const depOut = depTx.transaction.outputs?.[idx]
+    const depData = depTx.transaction.outputs_data?.[idx]
+
+    if (dep.dep_type === 'dep_group' && typeof depData === 'string') {
+      const innerOps = unpackDepGroupOutPoints(depData)
+      if (innerOps.length > 16) truncatedDeps = true
+      for (const inner of innerOps.slice(0, 16)) {
+        if (resolvedDeps.length >= TX_MAX_DEPS) { truncatedDeps = true; break }
+        const innerTx = await fetchAnyTx(inner.tx_hash)
+        const innerIdx = Number(BigInt(inner.index))
+        pushCodeDep(innerTx?.transaction?.outputs?.[innerIdx], innerTx?.transaction?.outputs_data?.[innerIdx], inner, 'code', op)
+      }
+      continue
+    }
+
+    if (resolvedDeps.length >= TX_MAX_DEPS) { truncatedDeps = true; break }
+    pushCodeDep(depOut, depData, op, String(dep.dep_type ?? 'code'), null)
+  }
+
+  const inputTxHashes: string[] = []
+  const seenInputHashes = new Set<string>()
+  for (const inp of rawInputs) {
+    const h = inp?.previous_output?.tx_hash?.toLowerCase()
+    if (!h || h === `0x${'0'.repeat(64)}` || seenInputHashes.has(h)) continue
+    seenInputHashes.add(h)
+    inputTxHashes.push(h)
+  }
+  const truncatedInputs = inputTxHashes.length > TX_MAX_INPUT_TXS
+  await Promise.all(inputTxHashes.slice(0, TX_MAX_INPUT_TXS).map((h) => fetchAnyTx(h).catch(() => null)))
+
+  const depByTypeHash = new Map<string, Json>()
+  const depByDataHash = new Map<string, Json>()
+  for (const d of resolvedDeps) {
+    if (d.type_hash && !depByTypeHash.has(d.type_hash)) depByTypeHash.set(d.type_hash, d)
+    if (d.data_hash && !depByDataHash.has(d.data_hash)) depByDataHash.set(d.data_hash, d)
+  }
+
+  type TxScriptRole = 'output-lock' | 'output-type' | 'input-lock' | 'input-type'
+  const grouped = new Map<string, {
+    role: TxScriptRole
+    script: Script
+    cell_count: number
+    capacity_shannons: string
+    known_script: ReturnType<typeof lookupKnownScript>
+    vm_info: ReturnType<typeof describeVmReference>
+    lock_details: ReturnType<typeof assessCodeCellLock> | null
+    matched_code_cell: {
+      out_point: Json
+      data_hash: string
+      data_bytes: number
+      lock_details: ReturnType<typeof assessCodeCellLock> | null
+      published_binary: ReturnType<typeof matchPublishedBinary>
+    } | null
+  }>()
+
+  const recordScript = (role: TxScriptRole, rawScript: Json | null | undefined, capacityHex: string | undefined, relatedWitnesses: string[]) => {
+    const script = toScript(rawScript ?? null)
+    if (!script) return
+    const key = `${role}:${scriptKey(script)}`
+    const existing = grouped.get(key)
+    const cap = capacityHex ? BigInt(capacityHex) : 0n
+    if (existing) {
+      existing.cell_count++
+      existing.capacity_shannons = (BigInt(existing.capacity_shannons) + cap).toString()
+      return
+    }
+    const isLock = role === 'output-lock' || role === 'input-lock'
+    const matchedDep = script.hash_type === 'type'
+      ? depByTypeHash.get(script.code_hash)
+      : depByDataHash.get(script.code_hash)
+    grouped.set(key, {
+      role,
+      script,
+      cell_count: 1,
+      capacity_shannons: cap.toString(),
+      known_script: lookupKnownScript(script, network),
+      vm_info: describeVmReference(script.hash_type),
+      lock_details: isLock ? assessCodeCellLock(script, network, relatedWitnesses) : null,
+      matched_code_cell: matchedDep
+        ? {
+            out_point: matchedDep.out_point,
+            data_hash: matchedDep.data_hash,
+            data_bytes: matchedDep.data_bytes,
+            lock_details: matchedDep.lock_details,
+            published_binary: matchedDep.published_binary,
+          }
+        : null,
+    })
+  }
+
+  for (const out of rawOutputs) {
+    recordScript('output-lock', out?.lock, out?.capacity, [])
+    recordScript('output-type', out?.type, out?.capacity, [])
+  }
+
+  for (const [idx, inp] of rawInputs.entries()) {
+    const prev = inp?.previous_output
+    if (!prev?.tx_hash) continue
+    const prevTx = await txCache.get(prev.tx_hash.toLowerCase())?.catch(() => null)
+    const prevOut = prevTx?.transaction?.outputs?.[Number(BigInt(prev.index ?? '0x0'))]
+    if (!prevOut) continue
+    const relW = typeof witnesses[idx] === 'string' && witnesses[idx].length > 10 ? [witnesses[idx]] : []
+    recordScript('input-lock', prevOut.lock, prevOut.capacity, relW)
+    recordScript('input-type', prevOut.type, prevOut.capacity, relW)
+  }
+
+  return {
+    kind: 'transaction' as const,
+    network,
+    tx_hash: txHash,
+    tx_status: String(root.tx_status?.status ?? 'unknown'),
+    block_number: root.tx_status?.block_number ?? null,
+    block_hash: root.tx_status?.block_hash ?? null,
+    input_count: rawInputs.length,
+    output_count: rawOutputs.length,
+    cell_dep_count: rawCellDeps.length,
+    truncated_inputs: truncatedInputs,
+    truncated_deps: truncatedDeps,
+    code_deps: resolvedDeps,
+    scripts: [...grouped.values()],
+  }
+}
