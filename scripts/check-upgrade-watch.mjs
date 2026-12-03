@@ -3,6 +3,7 @@ import { ccc } from '@ckb-ccc/ccc'
 import {
   analyzeScript,
   InspectError,
+  inspectTransaction,
   parseScript,
   scanAddress,
 } from '../src/server/ckb-inspector.ts'
@@ -285,6 +286,143 @@ assert.equal(customLock.authority_mode, 'unknown')
   assert.equal(unpacked[1].index, '0x3')
   assert.deepEqual(unpackDepGroupOutPoints('0x010000001234'), [])
   assert.deepEqual(unpackDepGroupOutPoints('invalid'), [])
+}
+
+{
+  // Test Known Script O(1) exact Type ID lookup (JoyID mainnet)
+  const joyTypeScript = {
+    code_hash: '0x00000000000000000000000000000000000000000000000000545950455f4944',
+    hash_type: 'type',
+    args: '0x2d1f2d4d1514ccc3bb4f04f5437a5ae30d00636ee57cedd2c70ab3ea75b62adc',
+  }
+  const joyCodeHash = ccc.Script.from({
+    codeHash: joyTypeScript.code_hash,
+    hashType: joyTypeScript.hash_type,
+    args: joyTypeScript.args,
+  }).hash().toLowerCase()
+  assert.equal(joyCodeHash, '0xd00c84f0ec8fd441c38bc3f87a371f547190f2fcff88e642bc5bf54b9e318323')
+
+  const joyTxHash = `0x${'55'.repeat(32)}`
+  const joyCell = {
+    out_point: { tx_hash: joyTxHash, index: '0x0' },
+    block_number: '0x200',
+    output: { capacity: '0x2540be400', lock: secpLock, type: joyTypeScript },
+  }
+  let exactFilterSeen = null
+  const joyReport = await analyzeScript({
+    script: { code_hash: joyCodeHash, hash_type: 'type', args: '0x' },
+    network: 'mainnet',
+  }, async (_url, init) => {
+    const req = JSON.parse(init.body)
+    if (req.method === 'get_cells') {
+      exactFilterSeen = req.params[0]
+      return Response.json({ id: req.id, result: { objects: [joyCell], last_cursor: '' } })
+    }
+    if (req.method === 'get_indexer_tip') return Response.json({ id: req.id, result: { block_number: '0x200', block_hash: joyTxHash } })
+    if (req.method === 'get_transaction') return Response.json({
+      id: req.id,
+      result: {
+        transaction: { hash: joyTxHash, inputs: [], outputs: [joyCell.output], outputs_data: ['0x1234'], witnesses: [] },
+        tx_status: { status: 'committed', block_number: '0x200' },
+      },
+    })
+    throw new Error(`Unexpected ${req.method}`)
+  })
+  assert.equal(exactFilterSeen.script_search_mode, 'exact')
+  assert.equal(joyReport.search.resolution_method, 'known-type-id')
+  assert.equal(joyReport.known_script?.id, 'JoyId')
+  assert.equal(joyReport.vm_info.hash_type, 'type')
+
+  // Test hint_tx_hash resolving a custom non-Type-ID Type Script + historical multisig witness
+  const customType = { code_hash: `0x${'77'.repeat(32)}`, hash_type: 'data1', args: '0xabcd' }
+  const customCodeHash = ccc.Script.from({ codeHash: customType.code_hash, hashType: customType.hash_type, args: customType.args }).hash().toLowerCase()
+  const config = new Uint8Array(4 + 20 * 2)
+  config.set([0, 0, 2, 2], 0)
+  config.fill(0x44, 4, 24)
+  config.fill(0x55, 24, 44)
+  const msHash160 = ccc.hashCkb(config).slice(0, 42).toLowerCase()
+  const lockBytes = new Uint8Array(config.length + 65 * 2)
+  lockBytes.set(config, 0)
+  const totalSize = 20 + lockBytes.length
+  const wBuf = new Uint8Array(totalSize)
+  const wView = new DataView(wBuf.buffer)
+  wView.setUint32(0, totalSize, true)
+  wView.setUint32(4, 16, true)
+  wView.setUint32(8, totalSize, true)
+  wView.setUint32(12, totalSize, true)
+  wView.setUint32(16, lockBytes.length, true)
+  wBuf.set(lockBytes, 20)
+  const msWitness = ccc.hexFrom(wBuf)
+  const msLock = {
+    code_hash: '0x5c5069eb0857efc65e1bca0c07df34c31663b3622fd3876c876320fc9634e2a8',
+    hash_type: 'type',
+    args: msHash160,
+  }
+  const v1Hash = `0x${'66'.repeat(32)}`
+  const v2Hash = `0x${'88'.repeat(32)}`
+  const usageHash = `0x${'99'.repeat(32)}`
+  const v1Out = { capacity: '0x2540be400', lock: msLock, type: customType }
+  const v2Out = { capacity: '0x2540be400', lock: msLock, type: customType }
+  const v2Cell = { out_point: { tx_hash: v2Hash, index: '0x0' }, block_number: '0x301', output: v2Out }
+  const hintReport = await analyzeScript({
+    script: { code_hash: customCodeHash, hash_type: 'type', args: '0x' },
+    network: 'mainnet',
+    hint_tx_hash: usageHash,
+  }, async (_url, init) => {
+    const req = JSON.parse(init.body)
+    if (req.method === 'get_transaction') {
+      const h = req.params[0]
+      if (h === usageHash) {
+        return Response.json({
+          id: req.id,
+          result: {
+            transaction: {
+              hash: usageHash,
+              cell_deps: [{ out_point: { tx_hash: v2Hash, index: '0x0' }, dep_type: 'code' }],
+              inputs: [],
+              outputs: [],
+              outputs_data: [],
+              witnesses: [],
+            },
+            tx_status: { status: 'committed', block_number: '0x302' },
+          },
+        })
+      }
+      if (h === v2Hash) {
+        return Response.json({
+          id: req.id,
+          result: {
+            transaction: {
+              hash: v2Hash,
+              inputs: [{ previous_output: { tx_hash: v1Hash, index: '0x0' } }],
+              outputs: [v2Out],
+              outputs_data: ['0xdeadbeef'],
+              witnesses: [msWitness],
+            },
+            tx_status: { status: 'committed', block_number: '0x301' },
+          },
+        })
+      }
+      if (h === v1Hash) {
+        return Response.json({
+          id: req.id,
+          result: {
+            transaction: { hash: v1Hash, inputs: [], outputs: [v1Out], outputs_data: ['0x1234'], witnesses: [] },
+            tx_status: { status: 'committed', block_number: '0x300' },
+          },
+        })
+      }
+    }
+    if (req.method === 'get_cells') return Response.json({ id: req.id, result: { objects: [v2Cell], last_cursor: '' } })
+    if (req.method === 'get_indexer_tip') return Response.json({ id: req.id, result: { block_number: '0x302', block_hash: usageHash } })
+    throw new Error(`Unexpected ${req.method}`)
+  })
+  assert.equal(hintReport.search.resolution_method, 'tx-hint')
+  assert.equal(hintReport.history.versions.length, 2)
+  assert.equal(hintReport.code_cell?.data_bytes, 4)
+  assert.equal(hintReport.code_cell?.lock_details.authority_mode, 'multisig')
+  assert.equal(hintReport.code_cell?.lock_details.multisig?.threshold, 2)
+  assert.equal(hintReport.code_cell?.lock_details.multisig?.signers, 2)
 }
 
 console.log('Upgrade Watch parser, scan, chain analysis, history, ambiguity, and provider-error checks passed.')
