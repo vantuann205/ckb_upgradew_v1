@@ -107,13 +107,25 @@ function toScript(value: Json | null): Script | null {
 
 function scriptKey(script: Script) { return `${script.code_hash}:${script.hash_type}:${script.args}` }
 
-function toCellGroup(cells: Json[], select: (cell: Json) => Json | null) {
-  const grouped = new Map<string, { script: Script; cell_count: number; capacity_shannons: string }>()
+function toCellGroup(cells: Json[], select: (cell: Json) => Json | null, network: Network) {
+  const grouped = new Map<string, {
+    script: Script
+    cell_count: number
+    capacity_shannons: string
+    known_script: ReturnType<typeof lookupKnownScript>
+    vm_info: ReturnType<typeof describeVmReference>
+  }>()
   for (const cell of cells) {
     const script = toScript(select(cell))
     if (!script) continue
     const key = scriptKey(script)
-    const row = grouped.get(key) ?? { script, cell_count: 0, capacity_shannons: '0' }
+    const row = grouped.get(key) ?? {
+      script,
+      cell_count: 0,
+      capacity_shannons: '0',
+      known_script: lookupKnownScript(script, network),
+      vm_info: describeVmReference(script.hash_type),
+    }
     row.cell_count++
     row.capacity_shannons = (BigInt(row.capacity_shannons) + BigInt(cell.output.capacity)).toString()
     grouped.set(key, row)
@@ -142,13 +154,15 @@ export async function scanAddress(input: { address: unknown; network: unknown },
     cellsForScript(config.indexer, lock, 'lock', 'exact', ADDRESS_CELL_LIMIT, fetcher),
     rpc<{ capacity: string; block_hash: string; block_number: string } | null>(config.indexer, 'get_cells_capacity', [searchKey], fetcher),
   ])
-  const scripts = toCellGroup(found.cells, (cell) => cell.output.type)
-  const locks = toCellGroup(found.cells, (cell) => cell.output.lock)
+  const scripts = toCellGroup(found.cells, (cell) => cell.output.type, network)
+  const locks = toCellGroup(found.cells, (cell) => cell.output.lock, network)
   return {
     kind: 'address' as const,
     network,
     address: input.address.trim(),
     lock,
+    lock_known_script: lookupKnownScript(lock, network),
+    lock_details: assessCodeCellLock(lock, network),
     block: capacity ? { number: capacity.block_number, hash: capacity.block_hash } : null,
     total_capacity_shannons: capacity?.capacity ? BigInt(capacity.capacity).toString() : '0',
     returned_cell_count: found.cells.length,
