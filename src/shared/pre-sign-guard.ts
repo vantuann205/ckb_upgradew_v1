@@ -162,3 +162,138 @@ export type GuardScriptInput = {
   history?: { reason?: string | null; versions?: unknown[] }
   diff?: { kind: 'unverified' | 'unchanged' | 'code-upgraded' | 'authority-changed' | 'cell-moved'; summary_en?: string; summary_vi?: string } | null
 }
+
+/**
+ * Classify a single CKB script interaction into 4 Pre-Sign Guard tiers.
+ */
+export function classifySingleScriptGuardItem(
+  input: GuardScriptInput,
+  role = 'script',
+): GuardItem {
+  const reasons: GuardReason[] = []
+  const vmVersion = input.vm_info?.vm_version ?? (input.script.hash_type === 'type' ? 'Current CKB-VM (type-resolved)' : `CKB-VM (${input.script.hash_type})`)
+  const known = input.known_script ?? null
+  const lockDetails = input.code_cell?.lock_details ?? null
+
+  if (input.diff?.kind === 'code-upgraded' || input.diff?.kind === 'authority-changed') {
+    reasons.push({
+      en: input.diff.summary_en || `TOFU / Watchlist change detected: ${input.diff.kind}.`,
+      vi: input.diff.summary_vi || `Phát hiện thay đổi so với snapshot đã ghim: ${input.diff.kind}.`,
+    })
+    return {
+      role,
+      script: input.script,
+      level: 'critical',
+      known_label: known?.label ?? null,
+      vm_version: vmVersion,
+      reasons,
+    }
+  }
+
+  if (known?.caution === 'open-lock' || lockDetails?.authority_mode === 'open-anyone') {
+    reasons.push({
+      en: lockDetails?.summary_en || known?.summary_en || 'AlwaysSuccess / open lock allows anyone to spend without signature verification.',
+      vi: lockDetails?.summary_vi || known?.summary_vi || 'Lock AlwaysSuccess cho phép bất kỳ ai chi tiêu mà không cần chữ ký.',
+    })
+    return {
+      role,
+      script: input.script,
+      level: 'critical',
+      known_label: known?.label ?? lockDetails?.label ?? null,
+      vm_version: vmVersion,
+      reasons,
+    }
+  }
+
+  if (input.history?.reason && input.history.reason.includes('Multiple matching')) {
+    reasons.push({
+      en: 'Multiple live Type ID code cells matched this hash — authority is ambiguous.',
+      vi: 'Tìm thấy nhiều live Type ID code cell khớp mã băm — quyền kiểm soát không đồng nhất.',
+    })
+    return {
+      role,
+      script: input.script,
+      level: 'critical',
+      known_label: known?.label ?? null,
+      vm_version: vmVersion,
+      reasons,
+    }
+  }
+
+  if (known?.is_standard) {
+    reasons.push({
+      en: `Matches accepted standard script "${known.label}".`,
+      vi: `Khớp script chuẩn được công nhận "${known.label}".`,
+    })
+    if (lockDetails) {
+      reasons.push({ en: lockDetails.summary_en, vi: lockDetails.summary_vi })
+    }
+    return {
+      role,
+      script: input.script,
+      level: 'standard',
+      known_label: known.label,
+      vm_version: vmVersion,
+      reasons,
+    }
+  }
+
+  if (input.script.hash_type !== 'type') {
+    reasons.push({
+      en: `Non-standard script, but code reference is fixed via ${input.script.hash_type} (${vmVersion}) and cannot be swapped.`,
+      vi: `Script ngoài danh mục chuẩn, nhưng tham chiếu cố định bằng ${input.script.hash_type} (${vmVersion}) nên không thể tráo code.`,
+    })
+    return {
+      role,
+      script: input.script,
+      level: 'fixed-custom',
+      known_label: null,
+      vm_version: vmVersion,
+      reasons,
+    }
+  }
+
+  if (lockDetails?.authority_mode === 'frozen') {
+    reasons.push({
+      en: `Non-standard type script, but its live code cell is frozen (${lockDetails.label}).`,
+      vi: `Script type ngoài danh mục chuẩn, nhưng code cell hiện tại đã đóng băng (${lockDetails.label}).`,
+    })
+    return {
+      role,
+      script: input.script,
+      level: 'fixed-custom',
+      known_label: null,
+      vm_version: vmVersion,
+      reasons,
+    }
+  }
+
+  if (lockDetails) {
+    reasons.push({
+      en: `Non-standard type-hash script with active code cell lock: ${lockDetails.summary_en}`,
+      vi: `Script type-hash ngoài chuẩn có lock đang hoạt động: ${lockDetails.summary_vi}`,
+    })
+  } else {
+    reasons.push({
+      en: 'Non-standard type-hash script without a verified frozen code cell lock.',
+      vi: 'Script type-hash ngoài danh mục chuẩn và chưa xác minh được code cell đã đóng băng.',
+    })
+  }
+
+  return {
+    role,
+    script: input.script,
+    level: 'upgradeable-custom',
+    known_label: known?.label ?? null,
+    vm_version: vmVersion,
+    reasons,
+  }
+}
+
+export function evaluateScriptGuard(
+  input: GuardScriptInput,
+  policy: GuardPolicy = 'smart',
+): PreSignGuardReport {
+  const item = classifySingleScriptGuardItem(input, 'script')
+  return buildGuardSummary(policy, [item])
+}
