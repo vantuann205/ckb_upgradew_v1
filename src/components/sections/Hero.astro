@@ -168,9 +168,9 @@ const l = (en: string, translated: string) => vi ? translated : en;
   .result-title { margin: 14px 0 8px; color: var(--black); font-size: 25px; font-weight: 600; line-height: 1.2; }
   .result-period { min-height: 34px; margin-bottom: 14px; color: var(--grey); font-size: 13px; line-height: 1.45; }
   .result-breakdown { width: 100%; margin: 0 0 14px; border-top: 1px solid var(--grey-20); }
-  .result-breakdown :global(div) { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--grey-20); }
+  .result-breakdown :global(div) { display: grid; grid-template-columns: 118px minmax(0, 1fr); align-items: start; column-gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--grey-20); }
   .result-breakdown :global(dt), .result-breakdown :global(dd) { margin: 0; font-size: 11px; line-height: 1.4; }
-  .result-breakdown :global(dt) { flex: 0 0 112px; color: var(--grey); }
+  .result-breakdown :global(dt) { color: var(--grey); }
   .result-breakdown :global(dd) { min-width: 0; color: var(--black); font-weight: 600; text-align: right; overflow-wrap: anywhere; }
   .result-breakdown :global(dd code) { font: 11px/1.5 var(--font-mono); overflow-wrap: anywhere; }
   .check-status { width: 100%; margin: 0 0 10px; padding: 8px 10px; border-radius: 8px; color: var(--accent-strong); background: var(--accent-soft); font-size: 11px; line-height: 1.4; }
@@ -178,7 +178,7 @@ const l = (en: string, translated: string) => vi ? translated : en;
   .check-status[data-state="error"] { color: #87333a; background: #fff0f0; }
   .result-evidence, .result-scripts { width: 100%; margin: 5px 0 12px; padding-top: 12px; border-top: 1px solid var(--grey-20); }
   :global(.result-section-title) { margin-bottom: 8px; color: var(--black); font-size: 12px; font-weight: 650; }
-  :global(.evidence-row) { display: grid; grid-template-columns: minmax(82px, 0.65fr) minmax(0, 1fr); align-items: start; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--grey-20); }
+  :global(.evidence-row) { display: grid; grid-template-columns: 118px minmax(0, 1fr); align-items: start; column-gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--grey-20); }
   :global(.script-row) { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--grey-20); }
   :global(.evidence-row span), :global(.script-row span) { color: var(--grey); font-size: 10px; }
   :global(.evidence-row code), :global(.evidence-row a), :global(.script-row code) { min-width: 0; color: var(--black); font: 10px/1.4 var(--font-mono); overflow-wrap: anywhere; text-align: right; }
@@ -186,8 +186,8 @@ const l = (en: string, translated: string) => vi ? translated : en;
   :global(.script-row button) { flex: none; color: var(--accent-strong); font-size: 10px; text-decoration: underline; text-underline-offset: 3px; }
   :global(.evidence-link) { color: var(--accent-strong); font-size: 10px; text-decoration: underline; }
   :global(.history-list) { display: grid; gap: 8px; margin-top: 10px; }
-  :global(.history-item) { padding: 9px; border: 1px solid var(--grey-20); border-radius: 7px; background: var(--control-surface); }
-  :global(.history-item strong) { display: block; margin-bottom: 5px; color: var(--black); font-size: 10px; }
+  :global(.history-item) { padding: 9px 10px; border: 1px solid var(--grey-20); border-radius: 7px; background: var(--control-surface); }
+  :global(.history-item strong) { display: block; margin-bottom: 5px; color: var(--black); font-size: 10px; line-height: 1.2; }
   :global(.history-item a) { display: block; margin-top: 4px; color: var(--accent-strong); font: 10px/1.4 var(--font-mono); overflow-wrap: anywhere; }
   :global(.history-item code) { display: block; margin-top: 4px; color: var(--grey); font: 10px/1.4 var(--font-mono); overflow-wrap: anywhere; }
   .provider-note { margin: -6px 0 0; color: var(--grey); font-size: 10px; }
@@ -211,9 +211,38 @@ const l = (en: string, translated: string) => vi ? translated : en;
   .history-panel { width: 100%; }
   .history-panel h3 { margin: 16px 0 8px; font-size: 12px; }
   .chain-history { display: grid; gap: 8px; font-size: 11px; }
-  .chain-history :global(.history-list) { position: relative; margin-left: 8px; padding-left: 18px; border-left: 2px solid var(--accent); }
+  .chain-history :global(.history-list) {
+    --timeline: 5px;
+    --rail: 22px;
+    position: relative;
+    margin: 10px 0 0;
+    padding-left: var(--rail);
+    border: 0;
+  }
+  .chain-history :global(.history-list)::before {
+    content: "";
+    position: absolute;
+    top: 14px;
+    bottom: 14px;
+    left: var(--timeline);
+    width: 2px;
+    background: var(--accent);
+    transform: translateX(-50%);
+  }
   .chain-history :global(.history-item) { position: relative; }
-  .chain-history :global(.history-item::before) { content: ""; position: absolute; top: 13px; left: -27px; width: 10px; height: 10px; border: 2px solid var(--accent); border-radius: 50%; background: var(--white); }
+  .chain-history :global(.history-item::before) {
+    content: "";
+    position: absolute;
+    top: 10px;
+    left: calc(-1 * var(--rail));
+    z-index: 1;
+    width: 10px;
+    height: 10px;
+    border: 2px solid var(--accent);
+    border-radius: 50%;
+    background: var(--white);
+    box-sizing: border-box;
+  }
   .session-history :global(button) { padding: 9px; border-left: 3px solid var(--accent); color: var(--black); background: var(--surface); text-align: left; font-size: 11px; }
   .report-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
   .compare-box { width: 100%; padding: 12px; border: 1px solid var(--grey-20); border-radius: 10px; }
@@ -245,8 +274,10 @@ const l = (en: string, translated: string) => vi ? translated : en;
     .script-tool { grid-template-columns: 1fr; gap: 10px; }
     .tool-inputs, .tool-result { padding: 18px; }
     .tool-inputs { gap: 14px; }
-    .mode-row { align-items: flex-start; flex-direction: column; }
-    .network-field { align-self: flex-end; }
+    .mode-row { align-items: stretch; flex-direction: column; }
+    .network-field { align-self: stretch; justify-content: space-between; }
+    .result-breakdown :global(div), :global(.evidence-row) { grid-template-columns: 1fr; }
+    .result-breakdown :global(dd), :global(.evidence-row code), :global(.evidence-row a) { text-align: left; }
     .editor-field textarea { min-height: 184px; }
     .result-title { font-size: 25px; }
     .stats { flex-direction: column; gap: 10px; }
