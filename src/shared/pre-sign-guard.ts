@@ -297,3 +297,76 @@ export function evaluateScriptGuard(
   const item = classifySingleScriptGuardItem(input, 'script')
   return buildGuardSummary(policy, [item])
 }
+
+export type GuardAddressScanInput = {
+  lock: { code_hash: string; hash_type: HashType; args: string }
+  lock_known_script?: KnownScriptMatch | null
+  lock_details?: LockAuthorityDetails | null
+  scripts: Array<{
+    script: { code_hash: string; hash_type: HashType; args: string }
+    known_script?: KnownScriptMatch | null
+    vm_info?: VmReferenceInfo
+  }>
+}
+
+/**
+ * Evaluate a CKB address scan (lock script + live Type Scripts held at the address) for Pre-Sign Guard.
+ */
+export function evaluateAddressGuard(
+  scan: GuardAddressScanInput,
+  policy: GuardPolicy = 'smart',
+): PreSignGuardReport {
+  const items: GuardItem[] = [
+    classifySingleScriptGuardItem({
+      script: scan.lock,
+      known_script: scan.lock_known_script,
+      code_cell: scan.lock_details ? { lock_details: scan.lock_details } : null,
+    }, 'address-lock'),
+  ]
+
+  for (const row of scan.scripts) {
+    items.push(
+      classifySingleScriptGuardItem({
+        script: row.script,
+        known_script: row.known_script,
+        vm_info: row.vm_info,
+      }, 'cell-type'),
+    )
+  }
+
+  return buildGuardSummary(policy, items)
+}
+
+export type GuardTransactionInput = {
+  scripts: Array<{
+    role: string
+    script: { code_hash: string; hash_type: HashType; args: string }
+    known_script?: KnownScriptMatch | null
+    vm_info?: VmReferenceInfo
+    lock_details?: LockAuthorityDetails | null
+    matched_code_cell?: {
+      lock_details?: LockAuthorityDetails | null
+    } | null
+  }>
+}
+
+/**
+ * Evaluate all grouped input/output scripts of a CKB transaction for Pre-Sign Guard.
+ */
+export function evaluateTransactionGuard(
+  tx: GuardTransactionInput,
+  policy: GuardPolicy = 'smart',
+): PreSignGuardReport {
+  const items: GuardItem[] = tx.scripts.map((entry) => {
+    const isLock = entry.role === 'input-lock' || entry.role === 'output-lock'
+    const lockDetails = isLock ? entry.lock_details : entry.matched_code_cell?.lock_details
+    return classifySingleScriptGuardItem({
+      script: entry.script,
+      known_script: entry.known_script,
+      vm_info: entry.vm_info,
+      code_cell: lockDetails ? { lock_details: lockDetails } : null,
+    }, entry.role)
+  })
+
+  return buildGuardSummary(policy, items)
+}
