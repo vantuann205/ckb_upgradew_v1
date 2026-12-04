@@ -370,3 +370,117 @@ export function evaluateTransactionGuard(
 
   return buildGuardSummary(policy, items)
 }
+
+export type DetectedInput =
+  | { kind: 'address'; value: string }
+  | { kind: 'tx'; value: string }
+  | { kind: 'script'; value: string }
+  | { kind: 'invalid'; reason_en: string; reason_vi: string }
+
+/**
+ * Auto-detect whether user pasted a CKB address, 32-byte tx_hash, or Script JSON object.
+ */
+export function detectInspectInput(raw: string): DetectedInput {
+  const trimmed = raw.trim()
+  if (!trimmed) {
+    return {
+      kind: 'invalid',
+      reason_en: 'Paste a CKB address (ckb1… / ckt1…), a transaction hash (0x…), or a Script JSON object.',
+      reason_vi: 'Hãy dán địa chỉ ví CKB (ckb1… / ckt1…), transaction hash (0x…) hoặc Script JSON.',
+    }
+  }
+  if (/^(?:ckb1|ckt1)[0-9a-zA-Z]{20,}$/.test(trimmed)) {
+    return { kind: 'address', value: trimmed }
+  }
+  if (/^0x[\da-fA-F]{64}$/.test(trimmed)) {
+    return { kind: 'tx', value: trimmed.toLowerCase() }
+  }
+  if (trimmed.startsWith('{')) {
+    return { kind: 'script', value: trimmed }
+  }
+  return {
+    kind: 'invalid',
+    reason_en: 'Unrecognized input. Enter a ckb1/ckt1 address, 0x + 64 hex tx_hash, or Script JSON.',
+    reason_vi: 'Không nhận diện được định dạng. Nhập địa chỉ ckb1/ckt1, tx_hash 0x + 64 ký tự hex hoặc Script JSON.',
+  }
+}
+
+export type GuardDemoScenario = {
+  id: 'standard-joyid' | 'standard-xudt' | 'custom-fixed-data2' | 'silent-upgrade-tofu' | 'risky-always-success'
+  label_en: string
+  label_vi: string
+  network: 'mainnet' | 'testnet'
+  input_text: string
+  simulated_diff?: {
+    kind: 'code-upgraded'
+    summary_en: string
+    summary_vi: string
+    previous_data_hash: string
+    current_data_hash: string
+  }
+}
+
+export const GUARD_DEMO_SCENARIOS: GuardDemoScenario[] = [
+  {
+    id: 'standard-joyid',
+    label_en: '1. Standard JoyID (Live)',
+    label_vi: '1. JoyID chuẩn (Live)',
+    network: 'mainnet',
+    input_text: JSON.stringify({
+      code_hash: '0xd00c84f0ec8fd441c38bc3f87a371f547190f2fcff88e642bc5bf54b9e318323',
+      hash_type: 'type',
+      args: '0x',
+    }, null, 2),
+  },
+  {
+    id: 'standard-xudt',
+    label_en: '2. Standard xUDT',
+    label_vi: '2. xUDT chuẩn',
+    network: 'mainnet',
+    input_text: JSON.stringify({
+      code_hash: '0x50bd8d6680b8b9cf98b73f3c08faf8b2a21914311954118ad6609be6e78a1b95',
+      hash_type: 'data1',
+      args: '0x',
+    }, null, 2),
+  },
+  {
+    id: 'custom-fixed-data2',
+    label_en: '3. Custom fixed (data2)',
+    label_vi: '3. Custom cố định (data2)',
+    network: 'mainnet',
+    input_text: JSON.stringify({
+      code_hash: `0x${'2'.repeat(64)}`,
+      hash_type: 'data2',
+      args: '0x',
+    }, null, 2),
+  },
+  {
+    id: 'silent-upgrade-tofu',
+    label_en: '4. Silent upgrade (TOFU)',
+    label_vi: '4. Nâng cấp ngầm (TOFU)',
+    network: 'mainnet',
+    input_text: JSON.stringify({
+      code_hash: `0x${'9'.repeat(64)}`,
+      hash_type: 'type',
+      args: '0x01',
+    }, null, 2),
+    simulated_diff: {
+      kind: 'code-upgraded',
+      previous_data_hash: `0x${'a'.repeat(64)}`,
+      current_data_hash: `0x${'b'.repeat(64)}`,
+      summary_en: 'Simulated TOFU alert: live code cell data_hash changed from 0xaaaa… to 0xbbbb… since your last pinned interaction.',
+      summary_vi: 'Mô phỏng cảnh báo TOFU: data_hash của code cell đã đổi từ 0xaaaa… sang 0xbbbb… kể từ lần ghim trước.',
+    },
+  },
+  {
+    id: 'risky-always-success',
+    label_en: '5. AlwaysSuccess lock',
+    label_vi: '5. Lock AlwaysSuccess',
+    network: 'mainnet',
+    input_text: JSON.stringify({
+      code_hash: '0x3b521cc4b552f109d092d8cc468a8048acb53c5952dbe769d2b2f9cf6e47f7f1',
+      hash_type: 'data1',
+      args: '0x',
+    }, null, 2),
+  },
+]
