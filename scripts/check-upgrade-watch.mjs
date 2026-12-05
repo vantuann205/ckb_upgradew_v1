@@ -8,7 +8,15 @@ import {
   scanAddress,
 } from '../src/server/ckb-inspector.ts'
 import { checkCkbScript as checkBrowserScript, sampleImmutableScript, sampleTypeScript } from '../src/upgrade-watch.ts'
-import { mergeSaved, normalizeSaved, parseShare, shareUrl } from '../src/watch-v2.ts'
+import { mergeSaved, normalizeSaved, parseShare, shareUrl, extractSnapshot, diffSnapshots } from '../src/watch-v2.ts'
+import {
+  detectInspectInput,
+  evaluateAddressGuard,
+  evaluateScriptGuard,
+  evaluateTransactionGuard,
+  GUARD_DEMO_SCENARIOS,
+} from '../src/shared/pre-sign-guard.ts'
+import { buildMarkdownReport } from '../src/shared/report-markdown.ts'
 import { cachedLookup, guardRequest } from '../src/server/request-guard.ts'
 import { unpackDepGroupOutPoints } from '../src/server/dep-group.ts'
 import { describeVmReference } from '../src/shared/vm-semantics.ts'
@@ -521,6 +529,73 @@ assert.equal(customLock.authority_mode, 'unknown')
   assert.equal(a, 1)
   assert.equal(b, 1)
   assert.equal(inflightCalls, 1)
+}
+
+{
+  // Pre-Sign Guard 4-tier classification + Off/Smart/Strict + TOFU diff escalation
+  const joyGuardSmart = evaluateScriptGuard(report, 'smart')
+  assert.equal(joyGuardSmart.overall_level, 'upgradeable-custom') // synthetic typeHash isn't JoyID
+  assert.equal(joyGuardSmart.would_prompt, true)
+
+  const realJoyGuard = evaluateScriptGuard({
+    script: { code_hash: '0xd00c84f0ec8fd441c38bc3f87a371f547190f2fcff88e642bc5bf54b9e318323', hash_type: 'type', args: '0x' },
+    known_script: joyMatch,
+    vm_info: describeVmReference('type'),
+  }, 'smart')
+  assert.equal(realJoyGuard.overall_level, 'standard')
+  assert.equal(realJoyGuard.would_prompt, false)
+  assert.equal(evaluateScriptGuard({
+    script: { code_hash: '0xd00c84f0ec8fd441c38bc3f87a371f547190f2fcff88e642bc5bf54b9e318323', hash_type: 'type', args: '0x' },
+    known_script: joyMatch,
+  }, 'strict').would_prompt, true)
+
+  const fixedCustomGuard = evaluateScriptGuard({
+    script: { code_hash: `0x${'2'.repeat(64)}`, hash_type: 'data2', args: '0x' },
+    known_script: null,
+    vm_info: describeVmReference('data2'),
+  }, 'smart')
+  assert.equal(fixedCustomGuard.overall_level, 'fixed-custom')
+  assert.equal(fixedCustomGuard.would_prompt, false)
+
+  const tofuEscalated = evaluateScriptGuard({
+    script: { code_hash: '0xd00c84f0ec8fd441c38bc3f87a371f547190f2fcff88e642bc5bf54b9e318323', hash_type: 'type', args: '0x' },
+    known_script: joyMatch,
+    diff: { kind: 'code-upgraded', summary_en: 'Binary changed' },
+  }, 'smart')
+  assert.equal(tofuEscalated.overall_level, 'critical')
+  assert.equal(tofuEscalated.action, 'block-recommended')
+
+  const addrGuard = evaluateAddressGuard({
+    lock: secpLock,
+    lock_known_script: lookupKnownScript(secpLock, 'mainnet'),
+    scripts: [{ script: { code_hash: `0x${'2'.repeat(64)}`, hash_type: 'data1', args: '0x' }, known_script: null }],
+  }, 'smart')
+  assert.equal(addrGuard.overall_level, 'fixed-custom')
+
+  const txGuard = evaluateTransactionGuard({
+    scripts: [{ role: 'output-lock', script: { code_hash: '0x3b521cc4b552f109d092d8cc468a8048acb53c5952dbe769d2b2f9cf6e47f7f1', hash_type: 'data1', args: '0x' }, known_script: openLock }],
+  }, 'smart')
+  assert.equal(txGuard.overall_level, 'critical')
+  assert.equal(evaluateScriptGuard({ script: secpLock, known_script: openLock }, 'off').would_prompt, false)
+
+  assert.equal(detectInspectInput('ckb1qzda0cr08m85hc8jlnfp3zer7xulejywt49kt2rr0vthywaa50xwsqwgx292hnvmn6urxf77935y2258246h8d43q969f').kind, 'address')
+  assert.equal(detectInspectInput(`0x${'a'.repeat(64)}`).kind, 'tx')
+  assert.equal(detectInspectInput('{"code_hash":"0x"}').kind, 'script')
+  assert.equal(detectInspectInput('hello').kind, 'invalid')
+  assert.equal(GUARD_DEMO_SCENARIOS.length, 5)
+
+  // Watchlist snapshots & diff + Markdown export
+  const snapA = extractSnapshot(report, '2026-12-05T07:00:00Z')
+  assert.ok(snapA)
+  assert.equal(diffSnapshots(snapA, snapA).kind, 'unchanged')
+  assert.equal(diffSnapshots(snapA, { ...snapA, data_hash: `0x${'f'.repeat(64)}` }).kind, 'code-upgraded')
+  assert.equal(diffSnapshots(snapA, { ...snapA, lock_hash: `0x${'e'.repeat(64)}` }).kind, 'authority-changed')
+  assert.equal(diffSnapshots(snapA, { ...snapA, out_point: `${txHash}:1` }).kind, 'cell-moved')
+
+  const md = buildMarkdownReport(report, joyGuardSmart, 'en')
+  assert.match(md, /# CKB Upgrade Watch Report \(mainnet\)/)
+  assert.match(md, /CCC Pre-Sign Guard/)
+  assert.match(md, /Verified Replacement History/)
 }
 
 console.log('Upgrade Watch parser, scan, chain analysis, history, ambiguity, and provider-error checks passed.')
