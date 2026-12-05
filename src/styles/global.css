@@ -14,18 +14,18 @@ body {
 html { background-image: radial-gradient(circle at 12% 8%, rgba(80, 158, 255, .12), transparent 35%), radial-gradient(circle at 88% 22%, rgba(53, 188, 189, .08), transparent 30%); }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 html[data-theme="dark"] .topbar .capsule, html[data-theme="dark"] .topbar .buttons, html[data-theme="dark"] .topbar .menu { background: rgba(23, 40, 61, .96); }
-html[data-theme="dark"] .tool-inputs, html[data-theme="dark"] .tool-result { background: rgba(23, 40, 61, .97); }
+html[data-theme="dark"] .tool-inputs, html[data-theme="dark"] .tool-result { background: var(--panel-surface); }
 html[data-theme="dark"] .product::after { background: rgba(7, 19, 34, .7); }
-html[data-theme="dark"] .check-status[data-state="review"] { color: #ffe0a4; background: #473818; }
-html[data-theme="dark"] .check-status[data-state="error"] { color: #ffbfc5; background: #4a222a; }
+html[data-theme="dark"] .check-status[data-state="review"] { color: var(--badge-warn-fg); background: var(--badge-warn-bg); }
+html[data-theme="dark"] .check-status[data-state="error"] { color: var(--badge-crit-fg); background: var(--badge-crit-bg); }
 html[data-theme="dark"] .history-item { background: var(--surface); }
 html[data-theme="dark"] .editor-field input, html[data-theme="dark"] .editor-field textarea,
 html[data-theme="dark"] .network-field select, html[data-theme="dark"] .sample-switch,
 html[data-theme="dark"] .history-item, html[data-theme="dark"] .saved-scripts input,
-html[data-theme="dark"] .saved-scripts select { color: var(--black); background: var(--surface); }
-html[data-theme="dark"] .result-state[data-state="ready"] { color: #b4efc9; border-color: #2e7450; background: #193e2d; }
-html[data-theme="dark"] .result-state[data-state="warning"] { color: #ffe0a4; border-color: #85622c; background: #473818; }
-html[data-theme="dark"] .result-state[data-state="error"] { color: #ffbfc5; border-color: #8c4550; background: #4a222a; }
+html[data-theme="dark"] .saved-scripts select, html[data-theme="dark"] .compare-box textarea { color: var(--black); background: var(--surface); }
+html[data-theme="dark"] .result-state[data-state="ready"] { color: var(--badge-ok-fg); border-color: var(--badge-ok-border); background: var(--badge-ok-bg); }
+html[data-theme="dark"] .result-state[data-state="warning"] { color: var(--badge-warn-fg); border-color: var(--badge-warn-border); background: var(--badge-warn-bg); }
+html[data-theme="dark"] .result-state[data-state="error"] { color: var(--badge-crit-fg); border-color: var(--badge-crit-border); background: var(--badge-crit-bg); }
 img, video, canvas, svg { display: block; max-width: 100%; }
 a { color: inherit; text-decoration: none; }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
