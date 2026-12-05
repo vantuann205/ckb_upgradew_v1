@@ -86,3 +86,107 @@ export function parseShare(url: string): { script: CkbScript; network: Network }
   if (network !== 'mainnet' && network !== 'testnet') throw new Error('Invalid network in shared link.')
   return { script, network }
 }
+
+export type SnapshotDiffKind = 'unverified' | 'unchanged' | 'code-upgraded' | 'authority-changed' | 'cell-moved'
+
+export type SnapshotDiff = {
+  kind: SnapshotDiffKind
+  label_en: string
+  label_vi: string
+  summary_en: string
+  summary_vi: string
+}
+
+/**
+ * Extract a deterministic WatchSnapshot from an analyzeScript API payload.
+ */
+export function extractSnapshot(report: unknown, now = new Date().toISOString()): WatchSnapshot | null {
+  if (!report || typeof report !== 'object') return null
+  const r = report as Record<string, any>
+  if (r.kind !== 'script') return null
+
+  const fixedDataHash = r.reference === 'fixed' && typeof r.script?.code_hash === 'string'
+    ? String(r.script.code_hash).toLowerCase()
+    : null
+  const dataHash = typeof r.current_data_hash === 'string'
+    ? r.current_data_hash.toLowerCase()
+    : fixedDataHash
+  const outPoint = r.code_cell?.out_point?.tx_hash
+    ? `${String(r.code_cell.out_point.tx_hash).toLowerCase()}:${Number(BigInt(r.code_cell.out_point.index ?? '0x0'))}`
+    : null
+  const lockHash = typeof r.code_cell?.lock_hash === 'string' ? r.code_cell.lock_hash.toLowerCase() : null
+  const lockLabel = typeof r.code_cell?.lock_details?.label === 'string' ? r.code_cell.lock_details.label : null
+  const blockNumber = typeof r.search?.block_number === 'string'
+    ? r.search.block_number
+    : typeof r.code_cell?.block_number === 'string'
+      ? r.code_cell.block_number
+      : null
+  const versionCount = Array.isArray(r.history?.versions) ? r.history.versions.length : 0
+
+  return {
+    data_hash: dataHash,
+    out_point: outPoint,
+    lock_hash: lockHash,
+    lock_label: lockLabel,
+    block_number: blockNumber,
+    version_count: versionCount,
+    checked_at: now,
+  }
+}
+
+/**
+ * Compare a previously pinned WatchSnapshot with a freshly fetched snapshot.
+ */
+export function diffSnapshots(previous: WatchSnapshot | null | undefined, current: WatchSnapshot | null | undefined): SnapshotDiff {
+  if (!previous || !current) {
+    return {
+      kind: 'unverified',
+      label_en: 'No baseline',
+      label_vi: 'Chưa có mốc',
+      summary_en: 'No prior pinned snapshot exists for comparison yet.',
+      summary_vi: 'Chưa có snapshot đã ghim trước đó để đối chiếu.',
+    }
+  }
+
+  if (previous.data_hash && current.data_hash && previous.data_hash !== current.data_hash) {
+    return {
+      kind: 'code-upgraded',
+      label_en: 'Code upgraded!',
+      label_vi: 'Code đã nâng cấp!',
+      summary_en: `Code binary data_hash changed from ${previous.data_hash.slice(0, 12)}… to ${current.data_hash.slice(0, 12)}….`,
+      summary_vi: `Mã nhị phân data_hash đã đổi từ ${previous.data_hash.slice(0, 12)}… sang ${current.data_hash.slice(0, 12)}….`,
+    }
+  }
+
+  if (previous.lock_hash && current.lock_hash && previous.lock_hash !== current.lock_hash) {
+    return {
+      kind: 'authority-changed',
+      label_en: 'Authority changed!',
+      label_vi: 'Quyền lock đã đổi!',
+      summary_en: `Code cell lock changed (${previous.lock_label ?? 'previous lock'} → ${current.lock_label ?? 'new lock'}).`,
+      summary_vi: `Lock quản trị code cell đã đổi (${previous.lock_label ?? 'lock cũ'} → ${current.lock_label ?? 'lock mới'}).`,
+    }
+  }
+
+  if (previous.out_point && current.out_point && previous.out_point !== current.out_point) {
+    return {
+      kind: 'cell-moved',
+      label_en: 'Cell moved (same code)',
+      label_vi: 'Đổi cell (cùng code)',
+      summary_en: 'Code cell moved to a new outPoint while data_hash and lock stayed identical.',
+      summary_vi: 'Code cell đã chuyển sang outPoint mới nhưng data_hash và lock vẫn giữ nguyên.',
+    }
+  }
+
+  return {
+    kind: 'unchanged',
+    label_en: 'No change',
+    label_vi: 'Không đổi',
+    summary_en: current.block_number
+      ? `Matches pinned snapshot as of block ${current.block_number}.`
+      : 'Matches pinned snapshot.',
+    summary_vi: current.block_number
+      ? `Khớp snapshot đã ghim tại block ${current.block_number}.`
+      : 'Khớp snapshot đã ghim.',
+  }
+}
