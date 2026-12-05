@@ -398,6 +398,12 @@ export function bindUpgradeWatch() {
       if (!response.ok) throw new Error(result.error ?? 'The lookup failed.')
       updateReport(result)
       recordSession(script, network as SavedScript['network'])
+      const liveSnap = extractSnapshot(result)
+      const savedHit = saved.find((s) => s.network === network && JSON.stringify(s.script) === JSON.stringify(script))
+      if (savedHit && liveSnap) {
+        watchDiffs.set(`${network}:${JSON.stringify(script)}`, diffSnapshots(savedHit.snapshot, liveSnap))
+        renderSaved()
+      }
       renderGuardCard(computeGuardForReport(result))
       title.textContent = result.reference === 'fixed' ? l('Code reference is fixed', 'Tham chiếu code cố định') : result.code_cell ? l('Live code cell found', 'Đã tìm thấy code cell hiện tại') : l('Type reference needs review', 'Cần xem lại tham chiếu type')
       summary.textContent = vi ? result.reference === 'fixed' ? 'Tham chiếu data hash trỏ tới mã băm nhị phân cố định và không tự theo code cell thay thế.' : result.code_cell ? 'Đã tìm thấy code cell có Type ID khớp. Lock cho phép chi tiêu; Type Script cũng ràng buộc đầu ra thay thế.' : 'Chưa xác minh được code cell khớp trong phạm vi tìm kiếm. Hãy xem giới hạn và bằng chứng bên dưới.' : result.summary
@@ -538,34 +544,25 @@ export function bindUpgradeWatch() {
 
   const renderSaved = () => {
     savedList.replaceChildren()
+    if (checkAllButton) checkAllButton.disabled = saved.length === 0 || busy
     for (const item of saved) {
+      const key = `${item.network}:${JSON.stringify(item.script)}`
+      const known = lookupKnownScript(item.script, item.network)
       const row = document.createElement('li')
+      const top = element('div', 'watch-card-top')
       const reference = document.createElement('code')
-      reference.textContent = `${item.network} · ${item.script.hash_type} · ${item.script.code_hash.slice(0, 10)}…${item.script.code_hash.slice(-6)}`
-      const analyze = document.createElement('button')
-      analyze.type = 'button'
-      analyze.textContent = l('Analyze', 'Phân tích')
-      analyze.setAttribute('aria-label', `Analyze ${item.script.hash_type} script on ${item.network}`)
-      analyze.addEventListener('click', () => {
-        input.value = JSON.stringify(item.script, null, 2)
-        networkInput.value = item.network
-        modeButtons.find((button) => button.dataset.inspectMode === 'script')?.click()
-        void runAnalyze(item.script, item.network)
-      })
-      const remove = document.createElement('button')
-      remove.type = 'button'
-      remove.textContent = l('Remove', 'Xóa')
-      remove.setAttribute('aria-label', `Remove ${item.script.code_hash} from saved scripts`)
-      remove.addEventListener('click', () => {
-        const next = saved.filter((entry) => !(entry.network === item.network && JSON.stringify(entry.script) === JSON.stringify(item.script)))
-        try {
-          persistSaved(next)
-        } catch {
-          status.textContent = 'Browser storage is unavailable. This script could not be removed from saved storage.'
-          status.dataset.state = 'error'
-          return
-        }
-      })
+      reference.textContent = `${item.network} · ${known ? `${known.label} · ` : ''}${item.script.hash_type} · ${item.script.code_hash.slice(0, 10)}…${item.script.code_hash.slice(-6)}`
+      const diff = watchDiffs.get(key)
+      const badgeText = diff
+        ? (vi ? diff.label_vi : diff.label_en)
+        : item.snapshot
+          ? (item.snapshot.block_number ? `${l('Pinned', 'Đã ghim')} · ${item.snapshot.block_number}` : l('Pinned', 'Đã ghim'))
+          : l('No baseline', 'Chưa ghim')
+      const badge = element('span', 'diff-badge', badgeText)
+      badge.dataset.diff = diff ? diff.kind : item.snapshot ? 'unchanged' : 'unverified'
+      top.append(reference, badge)
+
+      const controls = element('div', 'watch-card-controls')
       const tag = document.createElement('select')
       tag.setAttribute('aria-label', `Tag for ${item.script.code_hash}`)
       for (const [value, label] of [['review', l('Review', 'Cần xem lại')], ['trusted-fixed', l('Trusted fixed', 'Tin cậy cố định')], ['upgradeable-evidence', l('Upgradeable evidence', 'Có bằng chứng nâng cấp')]]) tag.add(new Option(label, value))
@@ -584,7 +581,36 @@ export function bindUpgradeWatch() {
         item.note = note.value
         try { persistSaved(saved) } catch { status.textContent = 'Could not save note.' }
       })
-      row.append(reference, tag, note, analyze, remove)
+
+      const actions = element('div', 'watch-actions')
+      const analyze = document.createElement('button')
+      analyze.type = 'button'
+      analyze.textContent = l('Analyze', 'Phân tích')
+      analyze.setAttribute('aria-label', `Analyze ${item.script.hash_type} script on ${item.network}`)
+      analyze.addEventListener('click', () => {
+        input.value = JSON.stringify(item.script, null, 2)
+        networkInput.value = item.network
+        switchMode('script')
+        void runAnalyze(item.script, item.network)
+      })
+      const remove = document.createElement('button')
+      remove.type = 'button'
+      remove.textContent = l('Remove', 'Xóa')
+      remove.setAttribute('aria-label', `Remove ${item.script.code_hash} from saved scripts`)
+      remove.addEventListener('click', () => {
+        const next = saved.filter((entry) => !(entry.network === item.network && JSON.stringify(entry.script) === JSON.stringify(item.script)))
+        watchDiffs.delete(key)
+        try {
+          persistSaved(next)
+        } catch {
+          status.textContent = 'Browser storage is unavailable. This script could not be removed from saved storage.'
+          status.dataset.state = 'error'
+          return
+        }
+      })
+      actions.append(analyze, remove)
+      controls.append(tag, note, actions)
+      row.append(top, controls)
       savedList.append(row)
     }
     const empty = document.querySelector<HTMLElement>('#saved-empty')
@@ -667,12 +693,18 @@ export function bindUpgradeWatch() {
   })
   saveButton.addEventListener('click', () => {
     if (!lastScript) return
-    const next: SavedScript = { script: lastScript, network: networkInput.value as SavedScript['network'], tag: 'review', note: '' }
-    if (saved.some((item) => item.network === next.network && JSON.stringify(item.script) === JSON.stringify(next.script))) {
-      status.textContent = 'This script is already saved in this browser.'
-      return
+    const net = networkInput.value as SavedScript['network']
+    const existing = saved.find((item) => item.network === net && JSON.stringify(item.script) === JSON.stringify(lastScript))
+    const snapshot = lastReport && !lastReport.simulated_demo ? extractSnapshot(lastReport) : null
+    const next: SavedScript = {
+      script: lastScript,
+      network: net,
+      tag: existing?.tag ?? 'review',
+      note: existing?.note ?? '',
+      ...(snapshot ? { snapshot } : existing?.snapshot ? { snapshot: existing.snapshot } : {}),
     }
     const updated = mergeSaved(saved, [next])
+    if (snapshot) watchDiffs.set(`${net}:${JSON.stringify(lastScript)}`, diffSnapshots(snapshot, snapshot))
     try {
       persistSaved(updated)
     } catch {
@@ -680,7 +712,9 @@ export function bindUpgradeWatch() {
       status.dataset.state = 'error'
       return
     }
-    status.textContent = l('Saved on this device. Use Analyze to refresh its chain data.', 'Đã lưu trên máy này. Chọn Phân tích để cập nhật dữ liệu chain.')
+    status.textContent = existing
+      ? l('Snapshot updated in local watchlist.', 'Đã cập nhật mốc snapshot trong watchlist.')
+      : l('Saved & pinned locally. Re-check anytime to detect code or lock changes.', 'Đã lưu & ghim snapshot cục bộ. Kiểm tra lại bất cứ lúc nào để phát hiện đổi code/lock.')
   })
 
   form.addEventListener('submit', async (event) => {
@@ -779,6 +813,49 @@ export function bindUpgradeWatch() {
   renderSaved()
   renderSessions()
   copyReport?.addEventListener('click', () => { if (lastReport) void copyText(JSON.stringify(lastReport, null, 2), l('Report copied as JSON.', 'Đã sao chép báo cáo JSON.')) })
+  copyMarkdown?.addEventListener('click', () => {
+    if (!lastReport) return
+    const md = buildMarkdownReport(lastReport, lastGuardReport, vi ? 'vi' : 'en')
+    void copyText(md, l('Report copied as Markdown.', 'Đã sao chép báo cáo Markdown.'))
+  })
+  checkAllButton?.addEventListener('click', async () => {
+    if (busy || !saved.length) return
+    busy = true
+    checkAllButton.disabled = true
+    checkAllButton.textContent = l('Checking…', 'Đang kiểm tra…')
+    let changedCount = 0
+    let checkedCount = 0
+    try {
+      for (const item of saved) {
+        const res = await fetch('/api/analyze', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ network: item.network, script: item.script }),
+        })
+        if (!res.ok) continue
+        const payload = await res.json()
+        const snap = extractSnapshot(payload)
+        if (!snap) continue
+        const diff = diffSnapshots(item.snapshot, snap)
+        watchDiffs.set(`${item.network}:${JSON.stringify(item.script)}`, diff)
+        if (diff.kind === 'code-upgraded' || diff.kind === 'authority-changed') changedCount++
+        if (!item.snapshot) item.snapshot = snap
+        checkedCount++
+      }
+      persistSaved(saved)
+      status.textContent = changedCount > 0
+        ? (vi ? `Đã kiểm tra ${checkedCount} script: phát hiện ${changedCount} thay đổi code/quyền lock!` : `Checked ${checkedCount} scripts: ${changedCount} code or authority change(s) detected!`)
+        : (vi ? `Đã kiểm tra ${checkedCount} script trong watchlist: chưa phát hiện thay đổi so với mốc đã ghim.` : `Checked ${checkedCount} saved script${checkedCount === 1 ? '' : 's'}: no changes from pinned baselines.`)
+      status.dataset.state = changedCount > 0 ? 'review' : 'ready'
+    } catch {
+      status.textContent = l('Batch check stopped early due to a network or provider error.', 'Kiểm tra hàng loạt bị gián đoạn do lỗi mạng hoặc nhà cung cấp.')
+      status.dataset.state = 'error'
+    } finally {
+      busy = false
+      checkAllButton.textContent = l('Check all', 'Kiểm tra tất cả')
+      renderSaved()
+    }
+  })
   shareButton?.addEventListener('click', () => {
     if (lastScript) void copyText(shareUrl(lastScript, networkInput.value as SavedScript['network'], `${location.origin}${vi ? '/vi/' : '/'}`), l('Read-only link copied.', 'Đã sao chép liên kết chỉ đọc.'))
   })
