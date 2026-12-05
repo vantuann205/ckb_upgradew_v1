@@ -14,11 +14,12 @@ Explain whether a pasted CKB Script references a specific binary hash or resolve
 
 ## MVP boundary
 
-- Scan a CKB address for live cells, CKB capacity, and scripts using mainnet or testnet indexer data.
-- Analyze Script JSON and distinguish fixed data references from Type Script references.
-- Resolve a matching live Type ID code cell, show its lock, and trace a bounded history through committed transactions.
-- Save Scripts and network in browser local storage for manual re-analysis.
-- Add local user tags and notes, import/export the watchlist, copy reports, and share read-only script links.
+- Scan a CKB address for live cells, CKB capacity, and scripts using mainnet or testnet indexer data, labeling recognized CCC ecosystem scripts.
+- Inspect a CKB transaction hash (`POST /api/tx`) by unpacking `cell_deps` (including `dep_group` cells) and grouping input/output lock and type scripts.
+- Analyze Script JSON (with optional `hint_tx_hash`), distinguish CKB-VM v0/v1/v2 data references from Type Script references, and check binary provenance against known releases.
+- Resolve matching live Type ID code cells via O(1) Known Script Type IDs, transaction hints, or descending Type ID search; decode burn/zero-lock freeze patterns, `AlwaysSuccess`, `OmniLock` auth modes, `since` timelocks, and `M-of-N` multisig witnesses.
+- Preview a read-only CCC Pre-Sign Guard (`Off` / `Smart` / `Strict` policy simulation) that auto-detects addresses, transactions, or Script JSON and classifies standard vs custom scripts without connecting a wallet.
+- Save Scripts, network, tags, notes, and pinned chain snapshots in browser local storage; run manual single or batch (`Check all`) diff checks and copy JSON or Markdown reports.
 - Compare two scripts locally, revisit five session lookups, and show indexer health and latency.
 - Expose a read-only health endpoint; cache lookups for 60 seconds and rate limit API requests.
 - Cache an offline shell while requiring network access for every chain lookup.

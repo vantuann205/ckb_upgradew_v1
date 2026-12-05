@@ -12,17 +12,12 @@
 
 ## What it does
 
-- Scan a CKB address for live cells, capacity, and lock/type scripts.
-- Accept a Script JSON object and resolve a type-hash code reference to its current code cell.
-- Inspect the code cell's lock script as evidence about its upgrade authority.
-- Trace a bounded replacement history and link transactions to the CKB Explorer.
-- Save a local watchlist in the browser.
-- Tag saved scripts, add private notes, and import or export the watchlist as JSON.
-- Copy a JSON chain report or share a read-only script link.
-- Compare two Script JSON objects locally and revisit the last five script lookups in the session.
-- Check indexer health and latency before analysis; browse an offline app shell when disconnected.
-- Mark incomplete, capped, or ambiguous results instead of presenting them as proof.
-- Switch between the English landing page at `/` and Vietnamese content at `/vi/`; the fact strip and report tabs support reduced motion and keyboard navigation.
+- **Pre-sign Guard Preview (CCC):** Paste a CKB address, transaction hash, or Script JSON (or click 5 built-in scenarios) to preview `Off` / `Smart` / `Strict` pre-sign classification without connecting a wallet.
+- **Script JSON & Tx-Hint Inspector:** Distinguish `CKB-VM v0/v1/v2` (`data`/`data1`/`data2`) from `type` references, resolve Known Scripts in O(1), pass an optional `hint_tx_hash` to resolve custom Type Scripts, and match binary `data_hash` against published ecosystem releases.
+- **Deep Lock Authority Decoding:** Detect zero/burn freeze locks, `AlwaysSuccess` open locks, `OmniLock` auth modes, RFC-0017 `since` timelocks, and verified `M-of-N` multisig parameters from historical upgrade witnesses.
+- **Transaction & Wallet Inspector:** Unpack any transaction (`POST /api/tx`) including `dep_group` cells, or scan a CKB address with automatic Known Script badges (`xUDT`, `Spore DOB`, `Nervos DAO`, `JoyID`, `OmniLock`, etc.).
+- **Watchlist V3 & Markdown Reports:** Pin chain snapshots locally, detect `No change` / `Code upgraded!` / `Authority changed!` diffs individually or via **Check all**, export/import JSON, share read-only links, and copy Markdown or JSON reports.
+- **Bilingual & Accessible:** English `/` and Vietnamese `/vi/`, light/dark themes, reduced motion, keyboard tabs, and offline app shell.
 
 The app queries the selected public CKB RPC and indexer through server API routes. It does not connect to a wallet, sign or submit transactions, calculate token balances, identify real-world owners, monitor in the background, or send alerts. A lock script is on-chain evidence; this prototype does not prove who controls the corresponding keys or whether an organization has disclosed its governance process.
 
@@ -55,11 +50,11 @@ CKB_TESTNET_INDEXER_URL
 
 Provider rate limits and availability can affect results. Address scans return at most 500 cells, Type ID searches inspect at most 2,000 live Type ID cells, and history follows at most 25 versions or 100 transaction lookups. A capped result does not prove that no other match exists.
 
-The API exposes `GET /api/health?network=mainnet|testnet` with the indexer tip, latency, and provider origin. Analyze and scan responses are cached for 60 seconds and each endpoint allows 30 requests per minute per identity. Set `TRUST_PROXY_IP=true` only behind a trusted proxy that overwrites `X-Forwarded-For`; otherwise the limit is shared by all visitors on an app instance.
+The API exposes `GET /api/health?network=mainnet|testnet` plus `POST /api/analyze`, `POST /api/scan`, and `POST /api/tx`. Lookup responses are cached (with in-flight coalescing) for 60 seconds and rate limited per identity (60 req/min). Set `TRUST_PROXY_IP=true` only behind a trusted proxy that overwrites `X-Forwarded-For`; otherwise the limit is shared by all visitors on an app instance (or uses `X-Forwarded-For` automatically when `RAILWAY_ENVIRONMENT` is set).
 
 ## Project status
 
-V2 is a read-only inspection prototype. Chain analysis is bounded and read-only. Watchlist tags are user labels, not automatic risk scores. Treat results as an aid for investigation, not as a security audit or a guarantee about an asset or script.
+V3 + Pre-Sign Guard Preview is a read-only inspection prototype. Chain analysis is bounded and read-only. Watchlist tags and CCC Guard simulation tiers are investigation aids, not automatic risk verdicts, wallet extensions, or security audits.
 
 The landing page retains the prior Lapse-derived composition and CKB mark. See [LICENSE-LAPSE.txt](./LICENSE-LAPSE.txt) and [LICENSES-THIRD-PARTY.txt](./LICENSES-THIRD-PARTY.txt) for the retained template and third-party asset licenses.
 
