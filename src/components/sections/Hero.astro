@@ -1,6 +1,7 @@
 ---
 import { localizedHome, isVietnamese } from '../../content/localized';
 import { sampleTypeScript } from '../../upgrade-watch';
+import { GUARD_DEMO_SCENARIOS } from '../../shared/pre-sign-guard';
 import Button from '../ui/Button.astro';
 const { hero } = localizedHome(Astro.url.pathname);
 const vi = isVietnamese(Astro.url.pathname);
@@ -36,6 +37,24 @@ const l = (en: string, translated: string) => vi ? translated : en;
               <button type="button" data-inspect-mode="address" aria-pressed="false">{l('Wallet', 'Địa chỉ ví')}</button>
             </div>
             <span class="tool-local">{l('Read-only · simulates CCC pre-sign check without connecting a wallet', 'Chỉ đọc · mô phỏng kiểm tra CCC trước khi ký mà không cần nối ví')}</span>
+          </div>
+          <div class="editor-field" data-inspect-field="guard">
+            <div class="policy-bar">
+              <span class="policy-label">{l('CCC Connector Guard setting', 'Cài đặt bảo vệ CCC')}</span>
+              <div class="sample-switch" role="group" aria-label={l('CCC Guard policy mode', 'Chế độ bảo vệ CCC')}>
+                <button type="button" data-guard-policy="off" aria-pressed="false">{l('Off', 'Tắt')}</button>
+                <button type="button" data-guard-policy="smart" aria-pressed="true">{l('Smart', 'Thông minh')}</button>
+                <button type="button" data-guard-policy="strict" aria-pressed="false">{l('Strict', 'Nghiêm ngặt')}</button>
+              </div>
+            </div>
+            <label for="guard-target">{l('Paste recipient address, Tx hash, or Script JSON', 'Dán địa chỉ ví nhận, Tx hash hoặc Script JSON')}</label>
+            <textarea id="guard-target" rows="5" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder={l('ckb1… / 0x… tx hash / {"code_hash":"0x…","hash_type":"type","args":"0x"}', 'ckb1… / 0x… tx hash / {"code_hash":"0x…","hash_type":"type","args":"0x"}')} aria-describedby="guard-hint">{GUARD_DEMO_SCENARIOS[0].input_text}</textarea>
+            <p class="field-hint" id="guard-hint">{l('Auto-detects address, transaction, or script before signing. Classifies standard vs custom scripts and checks upgrade authority without connecting a wallet.', 'Tự nhận diện địa chỉ, giao dịch hoặc script trước khi ký. Phân loại script chuẩn hay tùy chỉnh và kiểm tra quyền nâng cấp mà không cần nối ví.')}</p>
+            <div class="preset-grid" role="group" aria-label={l('CCC Guard test scenarios', 'Kịch bản thử nghiệm CCC Guard')}>
+              {GUARD_DEMO_SCENARIOS.map((preset) => (
+                <button type="button" class="preset-chip" data-guard-preset={preset.id}>{vi ? preset.label_vi : preset.label_en}</button>
+              ))}
+            </div>
           </div>
           <div class="editor-field" data-inspect-field="address" hidden>
             <label for="wallet-address">{l('CKB wallet address', 'Địa chỉ ví CKB')}</label>
@@ -147,6 +166,12 @@ const l = (en: string, translated: string) => vi ? translated : en;
   .sample-switch button { min-height: 34px; padding: 6px 10px; border: 0; border-radius: 7px; color: var(--grey); background: transparent; cursor: pointer; font-size: 12px; font-weight: 550; transition: color .18s ease, background .18s ease; }
   .sample-switch button[aria-pressed="true"] { color: var(--accent-strong); background: var(--white); font-weight: 650; box-shadow: 0 1px 4px rgba(31, 71, 121, 0.14); }
   .sample-switch--examples { align-self: flex-start; flex-wrap: wrap; }
+  .policy-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 8px 10px; border: 1px solid var(--grey-20); border-radius: 10px; background: var(--surface); }
+  .policy-label { color: var(--black); font-size: 12px; font-weight: 600; }
+  .preset-grid { display: flex; flex-wrap: wrap; gap: 6px; }
+  .preset-chip { min-height: 30px; padding: 5px 10px; border: 1px solid var(--grey-20); border-radius: 999px; color: var(--dark-grey); background: var(--control-surface); font-size: 11px; font-weight: 600; cursor: pointer; transition: border-color .16s ease, color .16s ease, background .16s ease; }
+  .preset-chip:hover, .preset-chip[aria-pressed="true"] { border-color: var(--accent); color: var(--accent-strong); background: var(--accent-soft); }
+  .preset-chip:focus-visible { outline: 2px solid var(--accent-strong); outline-offset: 2px; }
   .editor-field input { width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid var(--grey-20); border-radius: 8px; color: var(--black); background: var(--control-surface); font: 12.5px/1.5 var(--font-mono); }
   .editor-field textarea { width: 100%; min-height: 196px; padding: 12px; border: 1px solid var(--grey-20); border-radius: 8px; color: var(--black); background: var(--control-surface); font: 12px/1.6 var(--font-mono); resize: vertical; }
   .field-hint { margin: 0; color: var(--grey); font-size: 12px; line-height: 1.5; }
