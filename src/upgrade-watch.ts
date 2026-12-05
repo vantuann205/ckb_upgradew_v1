@@ -1,4 +1,27 @@
-import { mergeSaved, normalizeSaved, parseShare, shareUrl, type SavedScript, type SessionItem, type WatchTag } from './watch-v2.ts'
+import {
+  diffSnapshots,
+  extractSnapshot,
+  mergeSaved,
+  normalizeSaved,
+  parseShare,
+  shareUrl,
+  type SavedScript,
+  type SessionItem,
+  type SnapshotDiff,
+  type WatchTag,
+} from './watch-v2.ts'
+import { lookupKnownScript } from './shared/known-scripts.ts'
+import { describeVmReference } from './shared/vm-semantics.ts'
+import {
+  detectInspectInput,
+  evaluateAddressGuard,
+  evaluateScriptGuard,
+  evaluateTransactionGuard,
+  GUARD_DEMO_SCENARIOS,
+  type GuardPolicy,
+  type PreSignGuardReport,
+} from './shared/pre-sign-guard.ts'
+import { buildMarkdownReport } from './shared/report-markdown.ts'
 
 export type HashType = 'data' | 'data1' | 'data2' | 'type'
 
@@ -23,6 +46,12 @@ export const sampleTypeScript = JSON.stringify({
 
 export const sampleImmutableScript = JSON.stringify({
   code_hash: `0x${'2'.repeat(64)}`,
+  hash_type: 'data1',
+  args: '0x',
+}, null, 2)
+
+export const sampleXudtScript = JSON.stringify({
+  code_hash: '0x50bd8d6680b8b9cf98b73f3c08faf8b2a21914311954118ad6609be6e78a1b95',
   hash_type: 'data1',
   args: '0x',
 }, null, 2)
@@ -122,8 +151,12 @@ export function bindUpgradeWatch() {
   const saveButton = document.querySelector<HTMLButtonElement>('#save-script')
   const savedList = document.querySelector<HTMLUListElement>('#saved-script-list')
   const sampleButtons = document.querySelectorAll<HTMLButtonElement>('[data-script-sample]')
+  const scriptTxHintInput = document.querySelector<HTMLInputElement>('#script-tx-hint')
+  const txHashInput = document.querySelector<HTMLInputElement>('#tx-hash-input')
   const copyReport = document.querySelector<HTMLButtonElement>('#copy-report')
+  const copyMarkdown = document.querySelector<HTMLButtonElement>('#copy-markdown')
   const shareButton = document.querySelector<HTMLButtonElement>('#share-report')
+  const checkAllButton = document.querySelector<HTMLButtonElement>('#check-all-watchlist')
   const exportButton = document.querySelector<HTMLButtonElement>('#export-watchlist')
   const importButton = document.querySelector<HTMLButtonElement>('#import-watchlist')
   const importInput = document.querySelector<HTMLInputElement>('#import-watchlist-file')
@@ -138,11 +171,14 @@ export function bindUpgradeWatch() {
   const modeFields = [...document.querySelectorAll<HTMLElement>('[data-inspect-field]')]
   if (!form || !input || !status || !title || !summary || !state || !breakdown || !evidence || !scripts || !addressInput || !networkInput || !submitButton || !saveButton || !savedList) return
 
-  let mode: 'address' | 'script' = 'address'
+  type InspectMode = 'guard' | 'script' | 'tx' | 'address'
+  let mode: InspectMode = 'script'
   let lastScript: CkbScript | null = null
   let busy = false
   let saved = readSavedScripts()
-  let lastReport: unknown = null
+  let lastReport: Record<string, any> | null = null
+  let lastGuardReport: PreSignGuardReport | null = null
+  const watchDiffs = new Map<string, SnapshotDiff>()
   let sessions: SessionItem[] = []
   try { sessions = JSON.parse(sessionStorage.getItem('ckb-upgrade-watch:session:v2') ?? '[]') } catch { /* storage unavailable */ }
   if (!Array.isArray(sessions)) sessions = []
@@ -157,10 +193,17 @@ export function bindUpgradeWatch() {
     try { await navigator.clipboard.writeText(value); status.textContent = message }
     catch { status.textContent = 'Clipboard access is unavailable. Copy the value manually.' }
   }
-  const updateReport = (report: unknown) => {
+  const submitLabel = (currentMode: InspectMode) => {
+    if (currentMode === 'guard') return l('Check before signing', 'Kiểm tra trước khi ký')
+    if (currentMode === 'tx') return l('Inspect transaction', 'Kiểm tra giao dịch')
+    if (currentMode === 'address') return l('Scan address', 'Quét địa chỉ')
+    return l('Analyze script', 'Phân tích script')
+  }
+  const updateReport = (report: Record<string, any> | null) => {
     lastReport = report
-    if (jsonPanel) jsonPanel.textContent = JSON.stringify(report, null, 2)
+    if (jsonPanel) jsonPanel.textContent = report ? JSON.stringify(report, null, 2) : l('No report yet.', 'Chưa có báo cáo.')
     if (copyReport) copyReport.disabled = !report
+    if (copyMarkdown) copyMarkdown.disabled = !report
     if (shareButton) shareButton.disabled = !lastScript
   }
   const renderSessions = () => {
@@ -233,25 +276,43 @@ export function bindUpgradeWatch() {
   const addEvidence = (label: string, value: string, href?: string) => {
     const row = element('div', 'evidence-row')
     row.append(element('span', '', label))
+    const valWrap = element('div', 'evidence-val')
     if (href) {
       const a = element('a', 'evidence-link', value) as HTMLAnchorElement
       a.href = href
       a.target = '_blank'
       a.rel = 'noreferrer noopener'
-      row.append(a)
-    } else row.append(element('code', '', value))
+      valWrap.append(a)
+    } else valWrap.append(element('code', '', value))
     const hash = value.match(/0x[\da-fA-F]{64}/)?.[0]
     if (hash) {
       const copy = element('button', 'evidence-copy', l('Copy', 'Sao chép')) as HTMLButtonElement
       copy.type = 'button'
       copy.setAttribute('aria-label', `${l('Copy', 'Sao chép')} ${label} hash`)
-      copy.addEventListener('click', () => void copyText(hash, `${label} hash copied.`))
-      row.append(copy)
+      copy.addEventListener('click', () => void copyText(hash, l(`${label} hash copied.`, `Đã sao chép hash ${label}.`)))
+      valWrap.append(copy)
     }
+    row.append(valWrap)
     evidence.append(row)
   }
+  const scriptTone = (known: ReturnType<typeof lookupKnownScript>, hashType: HashType): 'ok' | 'info' | 'warn' | 'crit' => {
+    if (known?.caution === 'open-lock') return 'crit'
+    if (known?.is_standard) return 'ok'
+    return hashType === 'type' ? 'warn' : 'info'
+  }
   const explorer = (network: string, hash: string) => `https://${network === 'testnet' ? 'testnet.' : ''}explorer.nervos.org/transaction/${hash}`
-  const runAnalyze = async (script: CkbScript, network = networkInput.value) => {
+  const checkHealth = async (network: string) => {
+    if (!rpcHealth) return
+    rpcHealth.textContent = l('Checking indexer…', 'Đang kiểm tra indexer…')
+    try {
+      const healthResponse = await fetch(`/api/health?network=${network}`)
+      const health = await healthResponse.json()
+      rpcHealth.textContent = healthResponse.ok
+        ? `${l('Indexer block', 'Block indexer')} ${health.block_number} · ${health.latency_ms} ms${health.latency_ms > 2500 ? l(' · slow provider', ' · nhà cung cấp chậm') : ''}`
+        : l('Indexer health unavailable', 'Không xem được trạng thái indexer')
+    } catch { rpcHealth.textContent = l('Indexer health unavailable', 'Không xem được trạng thái indexer') }
+  }
+  const runAnalyze = async (script: CkbScript, network = networkInput.value, hintTxHash?: string | null) => {
     if (busy) return
     busy = true
     submitButton.disabled = true
@@ -268,15 +329,13 @@ export function bindUpgradeWatch() {
     status.textContent = l('Querying the selected CKB network. Larger histories can take longer.', 'Đang truy vấn mạng CKB đã chọn. Lịch sử dài có thể mất thêm thời gian.')
     setState(l('Checking', 'Đang kiểm tra'), '')
     try {
-      if (rpcHealth) {
-        rpcHealth.textContent = l('Checking indexer…', 'Đang kiểm tra indexer…')
-        try {
-          const healthResponse = await fetch(`/api/health?network=${network}`)
-          const health = await healthResponse.json()
-          rpcHealth.textContent = healthResponse.ok ? `${l('Indexer block', 'Block indexer')} ${health.block_number} · ${health.latency_ms} ms${health.latency_ms > 2500 ? l(' · slow provider', ' · nhà cung cấp chậm') : ''}` : l('Indexer health unavailable', 'Không xem được trạng thái indexer')
-        } catch { rpcHealth.textContent = l('Indexer health unavailable', 'Không xem được trạng thái indexer') }
-      }
-      const response = await fetch('/api/analyze', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ network, script }) })
+      await checkHealth(network)
+      const hint = (hintTxHash ?? scriptTxHintInput?.value ?? '').trim()
+      const response = await fetch('/api/analyze', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ network, script, ...(hint ? { hint_tx_hash: hint } : {}) }),
+      })
       const result = await response.json()
       if (!response.ok) throw new Error(result.error ?? 'The lookup failed.')
       updateReport(result)
@@ -285,14 +344,22 @@ export function bindUpgradeWatch() {
       summary.textContent = vi ? result.reference === 'fixed' ? 'Tham chiếu data hash trỏ tới mã băm nhị phân cố định và không tự theo code cell thay thế.' : result.code_cell ? 'Đã tìm thấy code cell có Type ID khớp. Lock cho phép chi tiêu; Type Script cũng ràng buộc đầu ra thay thế.' : 'Chưa xác minh được code cell khớp trong phạm vi tìm kiếm. Hãy xem giới hạn và bằng chứng bên dưới.' : result.summary
       addDetail(l('Network', 'Mạng'), network)
       addDetail(l('Reference', 'Tham chiếu'), script.hash_type)
+      if (result.known_script) addDetail(l('Known script', 'Script chuẩn'), `${result.known_script.label} (${result.known_script.id})`)
+      if (result.vm_info) addDetail('CKB-VM', `${result.vm_info.vm_version}`)
       addDetail('Code hash', script.code_hash)
       addDetail(l('Script args', 'Tham số script'), script.args || '0x')
       evidence.hidden = false
+      if (result.vm_info) addEvidence(l('VM semantics', 'Ngữ nghĩa VM'), vi ? result.vm_info.summary_vi : result.vm_info.summary_en)
+      if (typeof result.current_binary_bytes === 'number') addEvidence(l('Binary size', 'Dung lượng code'), `${(result.current_binary_bytes / 1024).toFixed(2)} KB (${result.current_binary_bytes} bytes)`)
+      if (result.published_binary) addEvidence(l('Published binary', 'Binary công khai'), vi ? result.published_binary.note_vi : result.published_binary.note_en)
       if (result.code_cell) {
         addEvidence(l('Live code cell', 'Code cell hiện tại'), `${result.code_cell.out_point.tx_hash} · output ${Number(BigInt(result.code_cell.out_point.index))}`, explorer(network, result.code_cell.out_point.tx_hash))
         addEvidence(l('Created at block', 'Tạo tại block'), result.code_cell.block_number)
         addEvidence('Cell lock', `${result.code_cell.lock.code_hash} · ${result.code_cell.lock.hash_type}`)
-        addEvidence(l('Lock assessment', 'Đánh giá lock'), localizedMessage(result.code_cell.lock_assessment))
+        const lockDetails = result.code_cell.lock_details
+        addEvidence(l('Lock authority', 'Quyền nâng cấp'), lockDetails ? (vi ? lockDetails.summary_vi : lockDetails.summary_en) : localizedMessage(result.code_cell.lock_assessment))
+        if (lockDetails?.timelock?.active) addEvidence('Timelock (since)', vi ? lockDetails.timelock.display_vi : lockDetails.timelock.display_en)
+        if (result.search?.resolution_method) addEvidence(l('Lookup method', 'Cách tìm cell'), result.search.resolution_method)
         if (result.search?.block_number) addEvidence('Indexer tip block', result.search.block_number)
         if (result.search?.block_hash) addEvidence('Indexer tip hash', result.search.block_hash)
         if (result.history?.versions?.length) {
@@ -301,7 +368,8 @@ export function bindUpgradeWatch() {
           for (const [index, version] of result.history.versions.entries()) {
             const item = element('div', 'history-item')
             const change = result.history.changes?.[index - 1]
-            item.append(element('strong', '', `${l('Version', 'Phiên bản')} ${index + 1} · block ${version.block_number}${change ? ` · ${change.code_changed ? l('code changed', 'code đã đổi') : l('same data hash', 'data hash không đổi')}` : ''}`))
+            const sizeText = typeof version.data_bytes === 'number' ? ` · ${version.data_bytes} B` : ''
+            item.append(element('strong', '', `${l('Version', 'Phiên bản')} ${index + 1} · block ${version.block_number}${sizeText}${change ? ` · ${change.code_changed ? l('code changed', 'code đã đổi') : l('same data hash', 'data hash không đổi')}` : ''}`))
             const tx = element('a', '', version.transaction_hash) as HTMLAnchorElement
             tx.href = explorer(network, version.transaction_hash)
             tx.target = '_blank'
@@ -329,11 +397,82 @@ export function bindUpgradeWatch() {
       status.dataset.state = partial ? 'review' : 'ready'
       setState(partial ? l('Partial evidence', 'Bằng chứng chưa đủ') : result.reference === 'fixed' ? l('Hash checked', 'Đã kiểm tra hash') : l('Verified data', 'Đã kiểm tra dữ liệu'), partial ? 'warning' : 'ready')
       saveButton.disabled = false
-    } catch (error) { showError(error instanceof Error ? error.message : 'The lookup failed.') }
+      return result
+    } catch (error) { showError(error instanceof Error ? error.message : 'The lookup failed.'); return null }
     finally {
       busy = false
       submitButton.disabled = false
-      submitButton.textContent = mode === 'address' ? l('Scan address', 'Quét địa chỉ') : l('Analyze script', 'Phân tích script')
+      submitButton.textContent = submitLabel(mode)
+    }
+  }
+  const runTransaction = async (txHash: string, network = networkInput.value) => {
+    if (busy) return null
+    busy = true
+    submitButton.disabled = true
+    submitButton.textContent = l('Checking…', 'Đang kiểm tra…')
+    lastScript = null
+    breakdown.replaceChildren()
+    evidence.replaceChildren()
+    scripts.replaceChildren()
+    if (chainHistory) chainHistory.textContent = l('Transaction mode lists all scripts and cell_deps in the transaction.', 'Chế độ giao dịch liệt kê toàn bộ script và cell_deps trong giao dịch.')
+    status.dataset.state = ''
+    saveButton.disabled = true
+    title.textContent = l('Inspecting transaction…', 'Đang kiểm tra giao dịch…')
+    summary.textContent = l('Reading inputs, outputs, and cell_deps (including dep_group cells).', 'Đang đọc inputs, outputs và cell_deps (kể cả dep_group).')
+    setState(l('Checking', 'Đang kiểm tra'), '')
+    try {
+      await checkHealth(network)
+      const response = await fetch('/api/tx', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ network, tx_hash: txHash }) })
+      const result = await response.json()
+      if (!response.ok) throw new Error(result.error ?? 'The transaction lookup failed.')
+      updateReport(result)
+      title.textContent = l('Transaction scripts unpacked', 'Đã bóc tách script giao dịch')
+      summary.textContent = l('Review every lock/type script and loaded code cell dependency below. Click Analyze on any script for full history.', 'Kiểm tra từng lock/type script và cell_deps bên dưới. Nhấn Phân tích ở từng dòng để xem lịch sử đầy đủ.')
+      addDetail(l('Network', 'Mạng'), result.network)
+      addDetail(l('Status', 'Trạng thái'), `${result.tx_status}${result.block_number ? ` · block ${result.block_number}` : ''}`)
+      addDetail(l('Structure', 'Cấu trúc'), `${result.input_count} inputs · ${result.output_count} outputs · ${result.cell_dep_count} cell_deps`)
+      breakdown.hidden = false
+      evidence.hidden = false
+      addEvidence('Tx Hash', result.tx_hash, explorer(result.network, result.tx_hash))
+      addEvidence(l('Resolved code deps', 'Code deps đã giải mã'), `${result.code_deps.length}${result.truncated_deps ? l(' (capped at 32)', ' (giới hạn 32)') : ''}`)
+      if (result.truncated_inputs) addEvidence(l('Input coverage', 'Phạm vi input'), l('Stopped at 20 unique input transactions.', 'Dừng ở 20 giao dịch input duy nhất.'))
+
+      const heading = element('p', 'result-section-title', `${l('Scripts in transaction', 'Script trong giao dịch')} (${result.scripts.length})`)
+      scripts.append(heading)
+      if (!result.scripts.length) scripts.append(element('p', 'field-hint', l('No scripts decoded from this transaction.', 'Không bóc được script nào từ giao dịch này.')))
+      for (const item of result.scripts) {
+        const row = element('div', 'script-row')
+        const info = element('div')
+        const meta = element('div', 'script-meta')
+        const badgeText = item.known_script ? item.known_script.label : l('Custom', 'Tùy chỉnh')
+        const badge = element('span', 'script-badge', badgeText)
+        badge.dataset.tone = scriptTone(item.known_script, item.script.hash_type)
+        meta.append(badge, element('span', '', `${item.role} · ${item.cell_count} cell${item.cell_count === 1 ? '' : 's'} · ${item.script.hash_type}`))
+        info.append(meta, element('code', '', item.script.code_hash))
+        const analyze = element('button', '', l('Analyze', 'Phân tích')) as HTMLButtonElement
+        analyze.type = 'button'
+        analyze.addEventListener('click', () => {
+          input.value = JSON.stringify(item.script, null, 2)
+          if (scriptTxHintInput) scriptTxHintInput.value = result.tx_hash
+          modeButtons.find((button) => button.dataset.inspectMode === 'script')?.click()
+          void runAnalyze(item.script, result.network, result.tx_hash)
+        })
+        row.append(info, analyze)
+        scripts.append(row)
+      }
+      scripts.hidden = false
+      const partial = Boolean(result.truncated_deps || result.truncated_inputs)
+      status.textContent = partial
+        ? l('Bounded transaction inspection reached a lookup limit.', 'Kiểm tra giao dịch đã chạm giới hạn truy vấn.')
+        : l('Transaction scripts and cell_deps inspected from the selected provider.', 'Đã kiểm tra script và cell_deps của giao dịch từ nhà cung cấp đã chọn.')
+      status.dataset.state = partial ? 'review' : 'ready'
+      setState(partial ? l('Partial tx scan', 'Quét tx giới hạn') : l('Tx unpacked', 'Đã bóc tx'), partial ? 'warning' : 'ready')
+      return result
+    } catch (error) { showError(error instanceof Error ? error.message : 'The transaction lookup failed.'); return null }
+    finally {
+      busy = false
+      submitButton.disabled = false
+      submitButton.textContent = submitLabel(mode)
     }
   }
 
@@ -393,15 +532,17 @@ export function bindUpgradeWatch() {
   }
 
   sampleButtons.forEach((button) => button.addEventListener('click', () => {
-    input.value = button.dataset.scriptSample === 'immutable' ? sampleImmutableScript : sampleTypeScript
+    const sample = button.dataset.scriptSample
+    input.value = sample === 'immutable' ? sampleImmutableScript : sample === 'xudt' ? sampleXudtScript : sampleTypeScript
     sampleButtons.forEach((item) => item.setAttribute('aria-pressed', String(item === button)))
     if (mode === 'script') form.requestSubmit()
   }))
   modeButtons.forEach((button) => button.addEventListener('click', () => {
-    mode = button.dataset.inspectMode === 'script' ? 'script' : 'address'
+    const m = button.dataset.inspectMode
+    mode = m === 'guard' || m === 'tx' || m === 'address' ? m : 'script'
     modeButtons.forEach((item) => item.setAttribute('aria-pressed', String(item === button)))
     modeFields.forEach((field) => { field.hidden = field.dataset.inspectField !== mode })
-    submitButton.textContent = mode === 'address' ? l('Scan address', 'Quét địa chỉ') : l('Analyze script', 'Phân tích script')
+    submitButton.textContent = submitLabel(mode)
     saveButton.disabled = !lastScript
   }))
   saveButton.addEventListener('click', () => {
@@ -440,6 +581,10 @@ export function bindUpgradeWatch() {
         const checked = checkCkbScript(input.value)
         busy = false
         await runAnalyze(checked.script)
+      } else if (mode === 'tx') {
+        const txHash = (txHashInput?.value ?? '').trim()
+        busy = false
+        await runTransaction(txHash)
       } else {
         const response = await fetch('/api/scan', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ network: networkInput.value, address: addressInput.value.trim() }) })
         const result = await response.json()
@@ -451,6 +596,7 @@ export function bindUpgradeWatch() {
         summary.textContent = l('Scripts were grouped from live cells locked by this address. This report does not calculate token balances.', 'Script được nhóm từ live cell do địa chỉ này khóa. Báo cáo không tính số dư token.')
         addDetail(l('Network', 'Mạng'), result.network)
         addDetail('Lock Script', `${result.lock.code_hash} · ${result.lock.hash_type}`)
+        if (result.lock_known_script) addDetail(l('Lock type', 'Loại lock'), result.lock_known_script.label)
         addDetail(l('Live cells returned', 'Live cell trả về'), `${result.returned_cell_count}${result.truncated ? l(' · scan limit reached', ' · đạt giới hạn quét') : ''}`)
         addDetail(l('CKB capacity', 'Dung lượng CKB'), formatCapacity(result.total_capacity_shannons))
         addDetail(l('Indexer block', 'Block indexer'), result.block?.number ?? l('Not returned', 'Không có dữ liệu'))
@@ -464,8 +610,13 @@ export function bindUpgradeWatch() {
         for (const item of result.scripts) {
           const row = element('div', 'script-row')
           const info = element('div')
-          info.append(element('span', '', `${item.cell_count} cell${item.cell_count === 1 ? '' : 's'} · ${item.script.hash_type}`))
-          info.append(element('code', '', item.script.code_hash))
+          const meta = element('div', 'script-meta')
+          const known = item.known_script ?? lookupKnownScript(item.script, result.network)
+          const vm = item.vm_info ?? describeVmReference(item.script.hash_type)
+          const badge = element('span', 'script-badge', known ? known.label : l('Custom', 'Tùy chỉnh'))
+          badge.dataset.tone = scriptTone(known, item.script.hash_type)
+          meta.append(badge, element('span', '', `${item.cell_count} cell${item.cell_count === 1 ? '' : 's'} · ${item.script.hash_type} · ${vm.vm_version}`))
+          info.append(meta, element('code', '', item.script.code_hash))
           const analyze = element('button', '', l('Analyze', 'Phân tích')) as HTMLButtonElement
           analyze.type = 'button'
           analyze.addEventListener('click', () => { input.value = JSON.stringify(item.script, null, 2); modeButtons.find((button) => button.dataset.inspectMode === 'script')?.click(); void runAnalyze(item.script, result.network) })
@@ -482,7 +633,7 @@ export function bindUpgradeWatch() {
     finally {
       busy = false
       submitButton.disabled = false
-      submitButton.textContent = mode === 'address' ? l('Scan address', 'Quét địa chỉ') : l('Analyze script', 'Phân tích script')
+      submitButton.textContent = submitLabel(mode)
     }
   })
 
