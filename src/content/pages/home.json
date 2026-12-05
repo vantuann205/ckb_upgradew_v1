@@ -7,15 +7,15 @@
     "eyebrow": "A clearer view of CKB script changes",
     "title": "Know what your asset depends on. ",
     "titleMuted": "Before you trust it.",
-    "description": "Inspect a CKB Script's current code cell and transaction evidence, then save it for a manual recheck.",
-    "button": { "href": "#demo", "label": "Check a script" },
+    "description": "Preview how a wallet connector guard classifies standard vs custom scripts, inspect code cell authority and transaction deps, and track snapshot changes locally.",
+    "button": { "href": "#demo", "label": "Try Pre-Sign Guard" },
     "background": "/assets/brand/upgrade-watch-field.svg",
     "backgroundAlt": "A CKB script reference connected to a code cell and a change record",
     "stats": [
-      { "value": "4 hash types", "label": "Recognized from Script JSON" },
-      { "value": "Live lookup", "label": "Current Type ID cell and lock evidence" },
-      { "value": "Read only", "label": "No wallet connection or transaction" },
-      { "value": "Local list", "label": "Watchlist stays in this browser" }
+      { "value": "CCC Guard", "label": "Pre-sign classification preview" },
+      { "value": "4 modes", "label": "Guard, Script, Tx & Wallet" },
+      { "value": "Lock decode", "label": "Burn lock, Multisig & OmniLock" },
+      { "value": "Local diff", "label": "Pinned snapshots & Markdown export" }
     ]
   },
   "changes": {
@@ -108,23 +108,23 @@
     "eyebrow": "What this test can prove",
     "title": "A small holder-facing test, with clear limits",
     "description": "This MVP tests whether holders find live code-cell and upgrade-history evidence understandable and useful. It is not a security verdict or background monitoring service.",
-    "currentTitle": "Works in this MVP",
+    "currentTitle": "Works in V3 + Guard Preview",
     "current": [
       {
-        "title": "Scan an address or Script",
-        "description": "Query live cells, CKB capacity, and Script JSON from the selected mainnet or testnet indexer."
+        "title": "Pre-sign Guard preview",
+        "description": "Auto-detect an address, tx hash, or Script JSON and preview Off / Smart / Strict wallet guard verdicts."
       },
       {
-        "title": "Inspect the matching code cell",
-        "description": "For Type ID references, show the current code cell lock and recognize the standard single-signature pattern."
+        "title": "Known Scripts & deep lock decode",
+        "description": "Recognize CCC ecosystem scripts, CKB-VM versions, zero/burn freeze locks, OmniLock auth modes, and M-of-N multisig witnesses."
       },
       {
-        "title": "Trace transaction evidence",
-        "description": "Follow up to 25 cell versions and link each result to its transaction in Explorer."
+        "title": "Transaction & dep_group unpacking",
+        "description": "Decode inputs, outputs, and cell_deps from any Tx hash, or pass a Tx hint to resolve custom Type Scripts."
       },
       {
-        "title": "Show chain evidence and limits",
-        "description": "The result marks incomplete searches, unknown locks, and histories that could not be fully traced."
+        "title": "Watchlist snapshot diff & Markdown",
+        "description": "Pin code and lock hashes locally, run batch rechecks to flag silent upgrades, and copy Markdown reports."
       }
     ],
     "plannedTitle": "Not included in this prototype",

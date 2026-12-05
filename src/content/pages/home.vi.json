@@ -7,14 +7,14 @@
     "eyebrow": "Hiểu rõ hơn các thay đổi của CKB Script",
     "title": "Biết tài sản của bạn phụ thuộc vào điều gì. ",
     "titleMuted": "Trước khi đặt niềm tin.",
-    "description": "Kiểm tra code cell hiện tại và bằng chứng giao dịch của CKB Script, rồi lưu lại để kiểm tra thủ công về sau.",
-    "button": { "label": "Kiểm tra script" },
+    "description": "Xem trước cách lớp bảo vệ ví phân loại script chuẩn hay tùy chỉnh, giải mã lock nâng cấp & giao dịch, và theo dõi thay đổi snapshot cục bộ.",
+    "button": { "label": "Thử Pre-Sign Guard" },
     "backgroundAlt": "Tham chiếu CKB Script nối với code cell và lịch sử thay đổi",
     "stats": [
-      { "value": "4 hash type", "label": "Nhận diện từ Script JSON" },
-      { "value": "Tra cứu trực tiếp", "label": "Type ID cell và bằng chứng lock hiện tại" },
-      { "value": "Chỉ đọc", "label": "Không kết nối ví hoặc tạo giao dịch" },
-      { "value": "Lưu cục bộ", "label": "Watchlist chỉ ở trong trình duyệt này" }
+      { "value": "CCC Guard", "label": "Mô phỏng cảnh báo trước khi ký" },
+      { "value": "4 chế độ", "label": "Guard, Script, Tx và Ví" },
+      { "value": "Giải mã lock", "label": "Burn lock, Multisig & OmniLock" },
+      { "value": "Diff cục bộ", "label": "Ghim snapshot & xuất Markdown" }
     ]
   },
   "changes": {
@@ -62,12 +62,12 @@
     "eyebrow": "Phép kiểm tra này chứng minh được gì",
     "title": "Một thử nghiệm cho người nắm giữ, với giới hạn rõ ràng",
     "description": "MVP thử xem bằng chứng code cell và lịch sử nâng cấp có dễ hiểu và hữu ích không. Đây không phải kết luận bảo mật hay dịch vụ theo dõi nền.",
-    "currentTitle": "MVP hiện có",
+    "currentTitle": "Có trong V3 + Pre-Sign Guard",
     "current": [
-      { "title": "Quét địa chỉ hoặc Script", "description": "Truy vấn live cell, dung lượng CKB và Script JSON từ indexer mainnet hoặc testnet đã chọn." },
-      { "title": "Kiểm tra code cell khớp", "description": "Với tham chiếu Type ID, hiển thị lock hiện tại và nhận diện mẫu chữ ký đơn tiêu chuẩn." },
-      { "title": "Theo dấu giao dịch", "description": "Theo tối đa 25 phiên bản cell và nối mỗi kết quả với giao dịch trên Explorer." },
-      { "title": "Hiển thị bằng chứng và giới hạn", "description": "Kết quả đánh dấu tìm kiếm chưa đủ, lock chưa rõ và lịch sử chưa thể lần theo đầy đủ." }
+      { "title": "Mô phỏng Pre-sign Guard", "description": "Tự nhận diện địa chỉ, tx hash hoặc Script JSON và xem trước cảnh báo ví theo 3 mức Tắt / Thông minh / Nghiêm ngặt." },
+      { "title": "Known Scripts & giải mã lock sâu", "description": "Nhận diện script hệ sinh thái CCC, phiên bản CKB-VM, burn lock đóng băng, OmniLock và ngưỡng M-of-N multisig từ witness." },
+      { "title": "Bóc giao dịch & dep_group", "description": "Giải mã inputs, outputs và cell_deps từ mọi Tx hash, hoặc dùng Tx hint để tìm custom Type Script." },
+      { "title": "Watchlist diff & báo cáo Markdown", "description": "Ghim mã code và lock cục bộ, bấm Kiểm tra tất cả để phát hiện nâng cấp ngầm và sao chép Markdown." }
     ],
     "plannedTitle": "Chưa có trong prototype",
     "planned": [
