@@ -24,16 +24,18 @@ const l = (en: string, translated: string) => vi ? translated : en;
         <form class="tool-inputs" id="script-check-form">
           <div class="tool-heading">
             <p class="t-eyebrow">{l('On-chain inspection', 'Kiểm tra trên chain')}</p>
-            <span class="tool-local">{l('Read only · no wallet needed', 'Chỉ đọc · không cần ví')}</span>
-          </div>
-          <div class="mode-row">
-            <div class="sample-switch" role="group" aria-label={l('Choose what to inspect', 'Chọn nội dung kiểm tra')}>
-              <button type="button" data-inspect-mode="address" aria-pressed="false">{l('Wallet address', 'Địa chỉ ví')}</button>
-              <button type="button" data-inspect-mode="script" aria-pressed="true">Script JSON</button>
-            </div>
             <label class="network-field">{l('Network', 'Mạng')}
               <select name="network" id="network-select"><option value="mainnet">Mainnet</option><option value="testnet">Testnet</option></select>
             </label>
+          </div>
+          <div class="mode-row">
+            <div class="sample-switch mode-switch" role="group" aria-label={l('Choose what to inspect', 'Chọn nội dung kiểm tra')}>
+              <button type="button" data-inspect-mode="guard" aria-pressed="true">{l('Pre-sign Guard', 'Cảnh báo ví')}</button>
+              <button type="button" data-inspect-mode="script" aria-pressed="false">Script JSON</button>
+              <button type="button" data-inspect-mode="tx" aria-pressed="false">{l('Transaction', 'Giao dịch')}</button>
+              <button type="button" data-inspect-mode="address" aria-pressed="false">{l('Wallet', 'Địa chỉ ví')}</button>
+            </div>
+            <span class="tool-local">{l('Read-only · simulates CCC pre-sign check without connecting a wallet', 'Chỉ đọc · mô phỏng kiểm tra CCC trước khi ký mà không cần nối ví')}</span>
           </div>
           <div class="editor-field" data-inspect-field="address" hidden>
             <label for="wallet-address">{l('CKB wallet address', 'Địa chỉ ví CKB')}</label>
@@ -133,7 +135,9 @@ const l = (en: string, translated: string) => vi ? translated : en;
   .tool-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
   .tool-heading .t-eyebrow { margin: 0; color: var(--accent-strong); }
   .tool-local { color: var(--grey); font-size: 12px; }
-  .mode-row { display: flex; flex-direction: column; gap: 10px; }
+  .mode-row { display: flex; flex-direction: column; gap: 8px; }
+  .mode-switch { width: 100%; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .mode-switch button { text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-inline: 6px; }
   .network-field { display: inline-flex; align-items: center; gap: 8px; color: var(--grey); font-size: 12px; font-weight: 500; }
   .network-field select { min-height: 34px; padding: 5px 10px; border: 1px solid var(--grey-20); border-radius: 8px; color: var(--black); background: var(--white); font-size: 12px; font-weight: 600; cursor: pointer; }
   .editor-field { display: flex; min-width: 0; flex-direction: column; gap: 8px; }
@@ -274,6 +278,7 @@ const l = (en: string, translated: string) => vi ? translated : en;
     .product { min-height: auto; padding: 14px; border-radius: 16px; }
     .tool-inputs, .tool-result { padding: 16px; }
     .tool-inputs { gap: 13px; }
+    .mode-switch { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .result-breakdown :global(div), :global(.evidence-row) { grid-template-columns: 1fr; row-gap: 4px; }
     .result-breakdown :global(dd), :global(.evidence-val), :global(.evidence-val code), :global(.evidence-val a) { text-align: left; justify-content: flex-start; }
     .editor-field textarea { min-height: 168px; }
