@@ -56,6 +56,11 @@ const l = (en: string, translated: string) => vi ? translated : en;
               ))}
             </div>
           </div>
+          <div class="editor-field" data-inspect-field="tx" hidden>
+            <label for="tx-hash-input">{l('CKB Transaction Hash', 'Mã giao dịch (Tx Hash)')}</label>
+            <input id="tx-hash-input" name="tx_hash" type="text" placeholder="0x…" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="tx-hint" />
+            <p class="field-hint" id="tx-hint">{l('Reads outputs, inputs, and cell_deps (including dep_group cells) from this transaction so you can inspect every script involved.', 'Đọc outputs, inputs và cell_deps (kể cả dep_group) trong giao dịch để kiểm tra mọi script liên quan.')}</p>
+          </div>
           <div class="editor-field" data-inspect-field="address" hidden>
             <label for="wallet-address">{l('CKB wallet address', 'Địa chỉ ví CKB')}</label>
             <input id="wallet-address" name="address" type="text" placeholder="ckb1… or ckt1…" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="address-hint" />
@@ -63,11 +68,14 @@ const l = (en: string, translated: string) => vi ? translated : en;
           </div>
           <div class="editor-field" data-inspect-field="script" hidden>
             <label for="script-json">{l('Paste a CKB Script', 'Dán CKB Script')}</label>
-            <textarea id="script-json" name="script" rows="7" spellcheck="false" autocapitalize="off" autocomplete="off" aria-describedby="script-hint">{sampleTypeScript}</textarea>
+            <textarea id="script-json" name="script" rows="6" spellcheck="false" autocapitalize="off" autocomplete="off" aria-describedby="script-hint">{sampleTypeScript}</textarea>
             <p class="field-hint" id="script-hint">{l("Example uses JoyID's published mainnet code hash. Analysis sends this Script to the app API and selected public CKB provider.", 'Ví dụ dùng code hash mainnet do JoyID công bố. Script được gửi tới API của ứng dụng và nhà cung cấp CKB công khai đã chọn.')}</p>
+            <label for="script-tx-hint" class="sub-label">{l('Deployment or usage Tx Hash (optional — resolves custom Type scripts)', 'Tx Hash triển khai hoặc sử dụng (tùy chọn — giúp tìm custom Type script)')}</label>
+            <input id="script-tx-hint" name="hint_tx_hash" type="text" placeholder="0x… (optional)" autocomplete="off" autocapitalize="off" spellcheck="false" />
             <div class="sample-switch sample-switch--examples" role="group" aria-label={l('Choose a script reference example', 'Chọn ví dụ tham chiếu script')}>
-              <button type="button" data-script-sample="type" aria-pressed="true">{l('Type reference', 'Tham chiếu type')}</button>
-              <button type="button" data-script-sample="immutable" aria-pressed="false">{l('Data reference', 'Tham chiếu data')}</button>
+              <button type="button" data-script-sample="type" aria-pressed="true">{l('JoyID (type)', 'JoyID (type)')}</button>
+              <button type="button" data-script-sample="xudt" aria-pressed="false">xUDT (data1)</button>
+              <button type="button" data-script-sample="immutable" aria-pressed="false">{l('Custom (data1)', 'Custom (data1)')}</button>
             </div>
           </div>
           <button class="scan-button" id="inspect-submit" type="submit">{l('Scan address', 'Quét địa chỉ')}</button>
@@ -162,6 +170,7 @@ const l = (en: string, translated: string) => vi ? translated : en;
   .editor-field { display: flex; min-width: 0; flex-direction: column; gap: 8px; }
   .editor-field[hidden], .result-breakdown[hidden], .result-evidence[hidden], .result-scripts[hidden] { display: none; }
   .editor-field label { color: var(--black); font-size: 13px; font-weight: 650; }
+  .editor-field .sub-label { font-size: 12px; font-weight: 600; color: var(--dark-grey); margin-top: 2px; }
   .sample-switch { display: inline-flex; align-self: flex-start; gap: 4px; padding: 4px; border: 1px solid var(--grey-20); border-radius: 10px; background: var(--control-surface-alt); max-width: 100%; }
   .sample-switch button { min-height: 34px; padding: 6px 10px; border: 0; border-radius: 7px; color: var(--grey); background: transparent; cursor: pointer; font-size: 12px; font-weight: 550; transition: color .18s ease, background .18s ease; }
   .sample-switch button[aria-pressed="true"] { color: var(--accent-strong); background: var(--white); font-weight: 650; box-shadow: 0 1px 4px rgba(31, 71, 121, 0.14); }
