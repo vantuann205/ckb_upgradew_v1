@@ -712,9 +712,11 @@ export function bindUpgradeWatch() {
       status.dataset.state = 'error'
       return
     }
-    status.textContent = existing
-      ? l('Snapshot updated in local watchlist.', 'Đã cập nhật mốc snapshot trong watchlist.')
-      : l('Saved & pinned locally. Re-check anytime to detect code or lock changes.', 'Đã lưu & ghim snapshot cục bộ. Kiểm tra lại bất cứ lúc nào để phát hiện đổi code/lock.')
+    status.textContent = lastReport?.simulated_demo
+      ? l('Saved script to watchlist (simulated TOFU demo has no live chain snapshot).', 'Đã lưu script vào watchlist (bản mô phỏng TOFU chưa ghim snapshot chain thật).')
+      : existing
+        ? l('Snapshot updated in local watchlist.', 'Đã cập nhật mốc snapshot trong watchlist.')
+        : l('Saved & pinned locally. Re-check anytime to detect code or lock changes.', 'Đã lưu & ghim snapshot cục bộ. Kiểm tra lại bất cứ lúc nào để phát hiện đổi code/lock.')
   })
 
   form.addEventListener('submit', async (event) => {

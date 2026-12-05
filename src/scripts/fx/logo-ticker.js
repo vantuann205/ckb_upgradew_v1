@@ -15,7 +15,7 @@ export function mount(root, { reduced }) {
   let items = [];
   let loop = 0;
   const measure = () => {
-    items.forEach((li) => { li.style.transform = ''; });
+    items.forEach((item) => { item.li.style.transform = ''; });
     list.style.transform = '';
     const gap = parseFloat(getComputedStyle(list).columnGap || '0') || 0;
     // Clone until one loop is at least as wide as the window plus one item.
