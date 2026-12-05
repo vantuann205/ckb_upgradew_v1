@@ -19,6 +19,7 @@ import {
   evaluateTransactionGuard,
   GUARD_DEMO_SCENARIOS,
   type GuardPolicy,
+  type GuardScriptInput,
   type PreSignGuardReport,
 } from './shared/pre-sign-guard.ts'
 import { buildMarkdownReport } from './shared/report-markdown.ts'
@@ -169,10 +170,21 @@ export function bindUpgradeWatch() {
   const rpcHealth = document.querySelector<HTMLElement>('#rpc-health')
   const modeButtons = [...document.querySelectorAll<HTMLButtonElement>('[data-inspect-mode]')]
   const modeFields = [...document.querySelectorAll<HTMLElement>('[data-inspect-field]')]
+  const guardTargetInput = document.querySelector<HTMLTextAreaElement>('#guard-target')
+  const guardPolicyButtons = [...document.querySelectorAll<HTMLButtonElement>('[data-guard-policy]')]
+  const guardPresetButtons = [...document.querySelectorAll<HTMLButtonElement>('[data-guard-preset]')]
+  const guardCard = document.querySelector<HTMLElement>('#guard-verdict-card')
+  const guardTier = document.querySelector<HTMLElement>('#guard-tier')
+  const guardPolicyPill = document.querySelector<HTMLElement>('#guard-policy-pill')
+  const guardHeadline = document.querySelector<HTMLElement>('#guard-headline')
+  const guardConnector = document.querySelector<HTMLElement>('#guard-connector')
+  const guardReasons = document.querySelector<HTMLUListElement>('#guard-reasons')
   if (!form || !input || !status || !title || !summary || !state || !breakdown || !evidence || !scripts || !addressInput || !networkInput || !submitButton || !saveButton || !savedList) return
 
   type InspectMode = 'guard' | 'script' | 'tx' | 'address'
-  let mode: InspectMode = 'script'
+  let mode: InspectMode = 'guard'
+  let guardPolicy: GuardPolicy = 'smart'
+  let simulatedGuardDiff: { kind: 'code-upgraded'; summary_en: string; summary_vi: string } | null = null
   let lastScript: CkbScript | null = null
   let busy = false
   let saved = readSavedScripts()
@@ -205,6 +217,51 @@ export function bindUpgradeWatch() {
     if (copyReport) copyReport.disabled = !report
     if (copyMarkdown) copyMarkdown.disabled = !report
     if (shareButton) shareButton.disabled = !lastScript
+  }
+  const guardTierLabel = (level: PreSignGuardReport['overall_level']) => {
+    if (level === 'standard') return l('Standard · Accepted', 'Chuẩn · Được công nhận')
+    if (level === 'fixed-custom') return l('Custom · Fixed / Frozen', 'Tùy chỉnh · Cố định')
+    if (level === 'upgradeable-custom') return l('Custom · Upgradeable', 'Tùy chỉnh · Có thể nâng cấp')
+    return l('Critical · Attention', 'Cảnh báo đỏ · Chú ý')
+  }
+  const renderGuardCard = (guardReport: PreSignGuardReport | null) => {
+    lastGuardReport = guardReport
+    if (!guardCard || !guardTier || !guardPolicyPill || !guardHeadline || !guardConnector || !guardReasons) return
+    if (!guardReport) {
+      guardCard.hidden = true
+      return
+    }
+    guardCard.hidden = false
+    guardCard.dataset.guardLevel = guardReport.overall_level
+    guardTier.textContent = guardTierLabel(guardReport.overall_level)
+    guardPolicyPill.textContent = `CCC · ${guardReport.policy.toUpperCase()}${guardReport.would_prompt ? l(' · PROMPT', ' · CẢNH BÁO') : l(' · PASS', ' · QUA ÊM')}`
+    guardHeadline.textContent = vi ? guardReport.headline_vi : guardReport.headline_en
+    guardConnector.textContent = vi ? guardReport.connector_note_vi : guardReport.connector_note_en
+    guardReasons.replaceChildren()
+    const seenReasons = new Set<string>()
+    for (const item of guardReport.items) {
+      for (const reason of item.reasons) {
+        const text = vi ? reason.vi : reason.en
+        if (seenReasons.has(text)) continue
+        seenReasons.add(text)
+        const li = document.createElement('li')
+        li.textContent = `${item.known_label ? `[${item.known_label}] ` : `[${item.role}] `}${text}`
+        guardReasons.append(li)
+        if (seenReasons.size >= 5) break
+      }
+      if (seenReasons.size >= 5) break
+    }
+  }
+  const computeGuardForReport = (report: Record<string, any>): PreSignGuardReport | null => {
+    if (report.kind === 'script') {
+      const savedHit = saved.find((s) => s.network === report.network && JSON.stringify(s.script) === JSON.stringify(report.script))
+      const liveSnap = extractSnapshot(report)
+      const diff = simulatedGuardDiff ?? (savedHit?.snapshot && liveSnap ? diffSnapshots(savedHit.snapshot, liveSnap) : null)
+      return evaluateScriptGuard({ ...(report as GuardScriptInput), diff }, guardPolicy)
+    }
+    if (report.kind === 'address') return evaluateAddressGuard(report as any, guardPolicy)
+    if (report.kind === 'transaction') return evaluateTransactionGuard(report as any, guardPolicy)
+    return null
   }
   const renderSessions = () => {
     if (!historyPanel) return
@@ -241,6 +298,7 @@ export function bindUpgradeWatch() {
   }
   const showError = (message: string) => {
     updateReport(null)
+    renderGuardCard(null)
     title.textContent = l('Could not complete the lookup', 'Không thể hoàn tất tra cứu')
     summary.textContent = localizedMessage(message)
     status.textContent = l('No conclusion was made. Check the input or try again when the chain provider is available.', 'Chưa có kết luận. Kiểm tra dữ liệu nhập hoặc thử lại khi nhà cung cấp chain hoạt động.')
@@ -340,6 +398,7 @@ export function bindUpgradeWatch() {
       if (!response.ok) throw new Error(result.error ?? 'The lookup failed.')
       updateReport(result)
       recordSession(script, network as SavedScript['network'])
+      renderGuardCard(computeGuardForReport(result))
       title.textContent = result.reference === 'fixed' ? l('Code reference is fixed', 'Tham chiếu code cố định') : result.code_cell ? l('Live code cell found', 'Đã tìm thấy code cell hiện tại') : l('Type reference needs review', 'Cần xem lại tham chiếu type')
       summary.textContent = vi ? result.reference === 'fixed' ? 'Tham chiếu data hash trỏ tới mã băm nhị phân cố định và không tự theo code cell thay thế.' : result.code_cell ? 'Đã tìm thấy code cell có Type ID khớp. Lock cho phép chi tiêu; Type Script cũng ràng buộc đầu ra thay thế.' : 'Chưa xác minh được code cell khớp trong phạm vi tìm kiếm. Hãy xem giới hạn và bằng chứng bên dưới.' : result.summary
       addDetail(l('Network', 'Mạng'), network)
@@ -426,6 +485,7 @@ export function bindUpgradeWatch() {
       const result = await response.json()
       if (!response.ok) throw new Error(result.error ?? 'The transaction lookup failed.')
       updateReport(result)
+      renderGuardCard(computeGuardForReport(result))
       title.textContent = l('Transaction scripts unpacked', 'Đã bóc tách script giao dịch')
       summary.textContent = l('Review every lock/type script and loaded code cell dependency below. Click Analyze on any script for full history.', 'Kiểm tra từng lock/type script và cell_deps bên dưới. Nhấn Phân tích ở từng dòng để xem lịch sử đầy đủ.')
       addDetail(l('Network', 'Mạng'), result.network)
@@ -537,14 +597,74 @@ export function bindUpgradeWatch() {
     sampleButtons.forEach((item) => item.setAttribute('aria-pressed', String(item === button)))
     if (mode === 'script') form.requestSubmit()
   }))
-  modeButtons.forEach((button) => button.addEventListener('click', () => {
-    const m = button.dataset.inspectMode
-    mode = m === 'guard' || m === 'tx' || m === 'address' ? m : 'script'
-    modeButtons.forEach((item) => item.setAttribute('aria-pressed', String(item === button)))
+  const switchMode = (nextMode: InspectMode) => {
+    mode = nextMode
+    modeButtons.forEach((item) => item.setAttribute('aria-pressed', String(item.dataset.inspectMode === mode)))
     modeFields.forEach((field) => { field.hidden = field.dataset.inspectField !== mode })
     submitButton.textContent = submitLabel(mode)
     saveButton.disabled = !lastScript
+  }
+  modeButtons.forEach((button) => button.addEventListener('click', () => {
+    const m = button.dataset.inspectMode
+    switchMode(m === 'guard' || m === 'tx' || m === 'address' ? m : 'script')
   }))
+  guardPolicyButtons.forEach((button) => button.addEventListener('click', () => {
+    const p = button.dataset.guardPolicy
+    guardPolicy = p === 'off' || p === 'strict' ? p : 'smart'
+    guardPolicyButtons.forEach((item) => item.setAttribute('aria-pressed', String(item.dataset.guardPolicy === guardPolicy)))
+    if (lastReport) renderGuardCard(computeGuardForReport(lastReport))
+  }))
+  guardPresetButtons.forEach((button) => button.addEventListener('click', () => {
+    const preset = GUARD_DEMO_SCENARIOS.find((s) => s.id === button.dataset.guardPreset)
+    if (!preset || !guardTargetInput) return
+    guardPresetButtons.forEach((item) => item.setAttribute('aria-pressed', String(item === button)))
+    guardTargetInput.value = preset.input_text
+    networkInput.value = preset.network
+    simulatedGuardDiff = preset.simulated_diff
+      ? { kind: preset.simulated_diff.kind, summary_en: preset.simulated_diff.summary_en, summary_vi: preset.simulated_diff.summary_vi }
+      : null
+    if (preset.simulated_diff) {
+      const parsed = checkCkbScript(preset.input_text).script
+      const simReport: Record<string, any> = {
+        kind: 'script',
+        network: preset.network,
+        script: parsed,
+        reference: 'type',
+        known_script: null,
+        vm_info: describeVmReference('type'),
+        current_data_hash: preset.simulated_diff.current_data_hash,
+        summary: preset.simulated_diff.summary_en,
+        simulated_demo: true,
+        code_cell: null,
+        history: { versions: [], complete: false, reason: 'Simulated TOFU scenario.' },
+      }
+      lastScript = parsed
+      updateReport(simReport)
+      renderGuardCard(computeGuardForReport(simReport))
+      title.textContent = l('Simulated TOFU silent-upgrade alert', 'Mô phỏng cảnh báo nâng cấp ngầm (TOFU)')
+      summary.textContent = vi ? preset.simulated_diff.summary_vi : preset.simulated_diff.summary_en
+      breakdown.replaceChildren()
+      evidence.replaceChildren()
+      scripts.replaceChildren()
+      addDetail(l('Mode', 'Chế độ'), l('Simulated TOFU demo', 'Mô phỏng TOFU'))
+      addDetail('Code hash', parsed.code_hash)
+      addEvidence(l('Previous pinned hash', 'Hash đã ghim trước'), preset.simulated_diff.previous_data_hash)
+      addEvidence(l('New observed hash', 'Hash mới phát hiện'), preset.simulated_diff.current_data_hash)
+      breakdown.hidden = false
+      evidence.hidden = false
+      scripts.hidden = true
+      status.textContent = l('Simulated Trust-On-First-Use alert: CCC Guard flags silent code swaps before signing.', 'Mô phỏng cảnh báo TOFU: CCC Guard chặn cảnh báo khi code đổi ngầm trước lúc ký.')
+      status.dataset.state = 'error'
+      setState(l('TOFU Alert', 'Cảnh báo TOFU'), 'error')
+      saveButton.disabled = false
+      return
+    }
+    form.requestSubmit()
+  }))
+  guardTargetInput?.addEventListener('input', () => {
+    simulatedGuardDiff = null
+    guardPresetButtons.forEach((item) => item.setAttribute('aria-pressed', 'false'))
+  })
   saveButton.addEventListener('click', () => {
     if (!lastScript) return
     const next: SavedScript = { script: lastScript, network: networkInput.value as SavedScript['network'], tag: 'review', note: '' }
@@ -577,6 +697,24 @@ export function bindUpgradeWatch() {
     scripts.hidden = true
     breakdown.hidden = true
     try {
+      if (mode === 'guard') {
+        const detected = detectInspectInput(guardTargetInput?.value ?? '')
+        if (detected.kind === 'invalid') throw new Error(vi ? detected.reason_vi : detected.reason_en)
+        if (detected.kind === 'script') {
+          const checked = checkCkbScript(detected.value)
+          input.value = JSON.stringify(checked.script, null, 2)
+          busy = false
+          await runAnalyze(checked.script)
+          return
+        }
+        if (detected.kind === 'tx') {
+          if (txHashInput) txHashInput.value = detected.value
+          busy = false
+          await runTransaction(detected.value)
+          return
+        }
+        addressInput.value = detected.value
+      }
       if (mode === 'script') {
         const checked = checkCkbScript(input.value)
         busy = false
@@ -590,6 +728,7 @@ export function bindUpgradeWatch() {
         const result = await response.json()
         if (!response.ok) throw new Error(result.error ?? 'The address scan failed.')
         updateReport(result)
+        renderGuardCard(computeGuardForReport(result))
         lastScript = null
         if (shareButton) shareButton.disabled = true
         title.textContent = result.returned_cell_count ? l('Wallet cells scanned', 'Đã quét cell của ví') : l('No live cells found', 'Không tìm thấy live cell')
@@ -691,16 +830,15 @@ export function bindUpgradeWatch() {
   form.addEventListener('keydown', event => {
     if (event.ctrlKey && event.key === 'Enter') { event.preventDefault(); form.requestSubmit() }
   })
+  let initialMode: InspectMode = 'guard'
   try {
     const shared = parseShare(location.href)
     if (shared) {
+      initialMode = 'script'
       input.value = JSON.stringify(shared.script, null, 2)
       networkInput.value = shared.network
       void runAnalyze(shared.script, shared.network)
     }
   } catch (error) { status.textContent = error instanceof Error ? error.message : 'Invalid shared link.'; status.dataset.state = 'error' }
-  mode = 'script'
-  modeButtons.forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.inspectMode === mode)))
-  modeFields.forEach((field) => { field.hidden = field.dataset.inspectField !== mode })
-  submitButton.textContent = l('Analyze script', 'Phân tích script')
+  switchMode(initialMode)
 }
