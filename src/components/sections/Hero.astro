@@ -100,6 +100,15 @@ const l = (en: string, translated: string) => vi ? translated : en;
             <button id="tab-history" type="button" role="tab" data-result-tab="history" aria-controls="panel-history" aria-selected="false" tabindex="-1">{l('History', 'Lịch sử')}</button>
           </div>
           <div class="result-panel" id="panel-summary" role="tabpanel" aria-labelledby="tab-summary" data-result-panel="summary">
+            <div class="guard-card" id="guard-verdict-card" hidden>
+              <div class="guard-head">
+                <span class="guard-tier" id="guard-tier">Standard</span>
+                <span class="guard-policy-pill" id="guard-policy-pill">CCC · Smart</span>
+              </div>
+              <p class="guard-headline" id="guard-headline"></p>
+              <p class="guard-connector" id="guard-connector"></p>
+              <ul class="guard-reasons" id="guard-reasons"></ul>
+            </div>
             <dl class="result-breakdown" id="result-breakdown" hidden></dl>
             <p class="check-status" id="check-status" role="status">{l('No chain lookup has been made yet.', 'Chưa tra cứu chain.')}</p>
             <section class="result-evidence" id="result-evidence" aria-label={l('On-chain evidence', 'Bằng chứng trên chain')} hidden></section>
@@ -112,13 +121,15 @@ const l = (en: string, translated: string) => vi ? translated : en;
             <div class="session-history" id="session-history"></div>
           </div>
           <div class="report-actions">
-            <button class="action-button" id="copy-report" type="button" disabled>{l('Copy report', 'Sao chép báo cáo')}</button>
+            <button class="action-button" id="copy-report" type="button" disabled>{l('Copy JSON', 'Sao chép JSON')}</button>
+            <button class="action-button" id="copy-markdown" type="button" disabled>{l('Copy Markdown', 'Sao chép Markdown')}</button>
             <button class="action-button" id="share-report" type="button" disabled>{l('Share link', 'Chia sẻ liên kết')}</button>
           </div>
-          <button class="action-button action-primary" id="save-script" type="button" disabled>{l('Save script', 'Lưu script')}</button>
+          <button class="action-button action-primary" id="save-script" type="button" disabled>{l('Save & pin snapshot', 'Lưu & ghim snapshot')}</button>
           <div class="saved-scripts">
             <div class="saved-heading"><h3>Watchlist</h3><span>{l('This device only', 'Chỉ trên máy này')}</span></div>
             <div class="report-actions">
+              <button class="action-button" id="check-all-watchlist" type="button">{l('Check all', 'Kiểm tra tất cả')}</button>
               <button class="action-button" id="export-watchlist" type="button">{l('Export JSON', 'Xuất JSON')}</button>
               <button class="action-button" id="import-watchlist" type="button">{l('Import JSON', 'Nhập JSON')}</button>
               <input class="sr-only" id="import-watchlist-file" type="file" accept="application/json,.json" aria-label={l('Import watchlist JSON', 'Nhập watchlist JSON')} />
@@ -202,6 +213,31 @@ const l = (en: string, translated: string) => vi ? translated : en;
   .result-title { margin: 12px 0 6px; color: var(--black); font-size: 24px; font-weight: 600; line-height: 1.25; }
   .result-period { min-height: 32px; margin: 0 0 12px; color: var(--grey); font-size: 13px; line-height: 1.45; }
   .result-breakdown { width: 100%; margin: 0 0 12px; border-top: 1px solid var(--grey-20); }
+  .guard-card { width: 100%; margin: 0 0 12px; padding: 12px 14px; border: 1px solid var(--grey-20); border-radius: 12px; background: var(--surface); display: flex; flex-direction: column; gap: 6px; }
+  .guard-card[hidden] { display: none; }
+  .guard-card[data-guard-level="standard"] { background: var(--badge-ok-bg); border-color: var(--badge-ok-border); }
+  .guard-card[data-guard-level="fixed-custom"] { background: var(--badge-info-bg); border-color: var(--badge-info-border); }
+  .guard-card[data-guard-level="upgradeable-custom"] { background: var(--badge-warn-bg); border-color: var(--badge-warn-border); }
+  .guard-card[data-guard-level="critical"] { background: var(--badge-crit-bg); border-color: var(--badge-crit-border); }
+  .guard-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .guard-tier { font-size: 11px; font-weight: 700; letter-spacing: .02em; text-transform: uppercase; color: var(--black); }
+  .guard-card[data-guard-level="standard"] .guard-tier { color: var(--badge-ok-fg); }
+  .guard-card[data-guard-level="fixed-custom"] .guard-tier { color: var(--badge-info-fg); }
+  .guard-card[data-guard-level="upgradeable-custom"] .guard-tier { color: var(--badge-warn-fg); }
+  .guard-card[data-guard-level="critical"] .guard-tier { color: var(--badge-crit-fg); }
+  .guard-policy-pill { padding: 2px 8px; border: 1px solid var(--grey-20); border-radius: 999px; background: var(--white); color: var(--dark-grey); font: 10.5px var(--font-mono); }
+  .guard-headline { margin: 0; font-size: 13.5px; font-weight: 650; color: var(--black); line-height: 1.35; }
+  .guard-connector { margin: 0; font-size: 11.5px; color: var(--dark-grey); line-height: 1.45; }
+  .guard-reasons { margin: 2px 0 0; padding-left: 16px; display: grid; gap: 4px; color: var(--black); font-size: 11.5px; line-height: 1.45; }
+  :global(.script-badge), :global(.diff-badge) { display: inline-flex; align-items: center; width: fit-content; padding: 2px 7px; border: 1px solid var(--grey-20); border-radius: 999px; font-size: 10px; font-weight: 650; line-height: 1.3; }
+  :global(.script-badge[data-tone="ok"]), :global(.diff-badge[data-diff="unchanged"]) { color: var(--badge-ok-fg); background: var(--badge-ok-bg); border-color: var(--badge-ok-border); }
+  :global(.script-badge[data-tone="info"]), :global(.diff-badge[data-diff="cell-moved"]) { color: var(--badge-info-fg); background: var(--badge-info-bg); border-color: var(--badge-info-border); }
+  :global(.script-badge[data-tone="warn"]), :global(.diff-badge[data-diff="unverified"]) { color: var(--badge-warn-fg); background: var(--badge-warn-bg); border-color: var(--badge-warn-border); }
+  :global(.script-badge[data-tone="crit"]), :global(.diff-badge[data-diff="code-upgraded"]), :global(.diff-badge[data-diff="authority-changed"]) { color: var(--badge-crit-fg); background: var(--badge-crit-bg); border-color: var(--badge-crit-border); }
+  :global(.script-meta) { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  :global(.watch-card-top) { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  :global(.watch-card-controls) { width: 100%; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  :global(.watch-actions) { display: inline-flex; align-items: center; gap: 10px; margin-left: auto; }
   .result-breakdown :global(div) { display: grid; grid-template-columns: 128px minmax(0, 1fr); align-items: start; column-gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--grey-20); }
   .result-breakdown :global(dt), .result-breakdown :global(dd) { margin: 0; font-size: 11.5px; line-height: 1.45; }
   .result-breakdown :global(dt) { color: var(--grey); }
