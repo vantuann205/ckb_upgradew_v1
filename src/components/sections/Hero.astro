@@ -99,43 +99,45 @@ const l = (en: string, translated: string) => vi ? translated : en;
             <button id="tab-json" type="button" role="tab" data-result-tab="json" aria-controls="result-json" aria-selected="false" tabindex="-1">JSON</button>
             <button id="tab-history" type="button" role="tab" data-result-tab="history" aria-controls="panel-history" aria-selected="false" tabindex="-1">{l('History', 'Lịch sử')}</button>
           </div>
-          <div class="result-panel" id="panel-summary" role="tabpanel" aria-labelledby="tab-summary" data-result-panel="summary">
-            <div class="guard-card" id="guard-verdict-card" hidden>
-              <div class="guard-head">
-                <span class="guard-tier" id="guard-tier">Standard</span>
-                <span class="guard-policy-pill" id="guard-policy-pill">CCC · Smart</span>
+          <div class="result-scroll" id="result-scroll">
+            <div class="result-panel" id="panel-summary" role="tabpanel" aria-labelledby="tab-summary" data-result-panel="summary">
+              <div class="guard-card" id="guard-verdict-card" hidden>
+                <div class="guard-head">
+                  <span class="guard-tier" id="guard-tier">Standard</span>
+                  <span class="guard-policy-pill" id="guard-policy-pill">CCC · Smart</span>
+                </div>
+                <p class="guard-headline" id="guard-headline"></p>
+                <p class="guard-connector" id="guard-connector"></p>
+                <ul class="guard-reasons" id="guard-reasons"></ul>
               </div>
-              <p class="guard-headline" id="guard-headline"></p>
-              <p class="guard-connector" id="guard-connector"></p>
-              <ul class="guard-reasons" id="guard-reasons"></ul>
+              <dl class="result-breakdown" id="result-breakdown" hidden></dl>
+              <p class="check-status" id="check-status" role="status">{l('No chain lookup has been made yet.', 'Chưa tra cứu chain.')}</p>
+              <section class="result-evidence" id="result-evidence" aria-label={l('On-chain evidence', 'Bằng chứng trên chain')} hidden></section>
+              <section class="result-scripts" id="result-scripts" aria-label={l('Scripts found in wallet', 'Script tìm thấy trong ví')} hidden></section>
             </div>
-            <dl class="result-breakdown" id="result-breakdown" hidden></dl>
-            <p class="check-status" id="check-status" role="status">{l('No chain lookup has been made yet.', 'Chưa tra cứu chain.')}</p>
-            <section class="result-evidence" id="result-evidence" aria-label={l('On-chain evidence', 'Bằng chứng trên chain')} hidden></section>
-            <section class="result-scripts" id="result-scripts" aria-label={l('Scripts found in wallet', 'Script tìm thấy trong ví')} hidden></section>
-          </div>
-          <pre class="result-json" id="result-json" role="tabpanel" aria-labelledby="tab-json" data-result-panel="json" hidden>{l('No report yet.', 'Chưa có báo cáo.')}</pre>
-          <div class="history-panel" id="panel-history" role="tabpanel" aria-labelledby="tab-history" data-result-panel="history" hidden>
-            <div id="chain-history" class="chain-history">{l('Run a script lookup to see verified code history.', 'Tra cứu script để xem lịch sử code đã xác minh.')}</div>
-            <h3>{l('Recent session lookups', 'Tra cứu gần đây trong phiên')}</h3>
-            <div class="session-history" id="session-history"></div>
-          </div>
-          <div class="report-actions">
-            <button class="action-button" id="copy-report" type="button" disabled>{l('Copy JSON', 'Sao chép JSON')}</button>
-            <button class="action-button" id="copy-markdown" type="button" disabled>{l('Copy Markdown', 'Sao chép Markdown')}</button>
-            <button class="action-button" id="share-report" type="button" disabled>{l('Share link', 'Chia sẻ liên kết')}</button>
-          </div>
-          <button class="action-button action-primary" id="save-script" type="button" disabled>{l('Save & pin snapshot', 'Lưu & ghim snapshot')}</button>
-          <div class="saved-scripts">
-            <div class="saved-heading"><h3>Watchlist</h3><span>{l('This device only', 'Chỉ trên máy này')}</span></div>
+            <pre class="result-json" id="result-json" role="tabpanel" aria-labelledby="tab-json" data-result-panel="json" hidden>{l('No report yet.', 'Chưa có báo cáo.')}</pre>
+            <div class="history-panel" id="panel-history" role="tabpanel" aria-labelledby="tab-history" data-result-panel="history" hidden>
+              <div id="chain-history" class="chain-history">{l('Run a script lookup to see verified code history.', 'Tra cứu script để xem lịch sử code đã xác minh.')}</div>
+              <h3>{l('Recent session lookups', 'Tra cứu gần đây trong phiên')}</h3>
+              <div class="session-history" id="session-history"></div>
+            </div>
             <div class="report-actions">
-              <button class="action-button" id="check-all-watchlist" type="button">{l('Check all', 'Kiểm tra tất cả')}</button>
-              <button class="action-button" id="export-watchlist" type="button">{l('Export JSON', 'Xuất JSON')}</button>
-              <button class="action-button" id="import-watchlist" type="button">{l('Import JSON', 'Nhập JSON')}</button>
-              <input class="sr-only" id="import-watchlist-file" type="file" accept="application/json,.json" aria-label={l('Import watchlist JSON', 'Nhập watchlist JSON')} />
+              <button class="action-button" id="copy-report" type="button" disabled>{l('Copy JSON', 'Sao chép JSON')}</button>
+              <button class="action-button" id="copy-markdown" type="button" disabled>{l('Copy Markdown', 'Sao chép Markdown')}</button>
+              <button class="action-button" id="share-report" type="button" disabled>{l('Share link', 'Chia sẻ liên kết')}</button>
             </div>
-            <p id="saved-empty" class="field-hint">{l('No saved scripts yet.', 'Chưa lưu script nào.')}</p>
-            <ul id="saved-script-list" aria-label={l('Scripts saved in this browser', 'Script đã lưu trong trình duyệt này')}></ul>
+            <button class="action-button action-primary" id="save-script" type="button" disabled>{l('Save & pin snapshot', 'Lưu & ghim snapshot')}</button>
+            <div class="saved-scripts">
+              <div class="saved-heading"><h3>Watchlist</h3><span>{l('This device only', 'Chỉ trên máy này')}</span></div>
+              <div class="report-actions">
+                <button class="action-button" id="check-all-watchlist" type="button">{l('Check all', 'Kiểm tra tất cả')}</button>
+                <button class="action-button" id="export-watchlist" type="button">{l('Export JSON', 'Xuất JSON')}</button>
+                <button class="action-button" id="import-watchlist" type="button">{l('Import JSON', 'Nhập JSON')}</button>
+                <input class="sr-only" id="import-watchlist-file" type="file" accept="application/json,.json" aria-label={l('Import watchlist JSON', 'Nhập watchlist JSON')} />
+              </div>
+              <p id="saved-empty" class="field-hint">{l('No saved scripts yet.', 'Chưa lưu script nào.')}</p>
+              <ul id="saved-script-list" aria-label={l('Scripts saved in this browser', 'Script đã lưu trong trình duyệt này')}></ul>
+            </div>
           </div>
         </aside>
       </div>
@@ -164,7 +166,7 @@ const l = (en: string, translated: string) => vi ? translated : en;
   .side > p { max-width: 60ch; }
   .side :global(a) { border-radius: 999px; padding-inline: 24px; }
   .hero-media { width: 100%; display: flex; flex-direction: column; align-items: center; }
-  .product { position: relative; width: 100%; min-height: 560px; padding: 28px; display: flex; justify-content: center; align-items: flex-start; border-radius: 20px; overflow: clip; background: var(--accent-soft); border: 1px solid var(--grey-20); }
+  .product { position: relative; width: 100%; min-height: 816px; padding: 28px; display: flex; justify-content: center; align-items: flex-start; border-radius: 20px; overflow: clip; background: var(--accent-soft); border: 1px solid var(--grey-20); }
   .product::after { position: absolute; inset: 0; content: ""; background: rgba(241, 247, 253, 0.26); pointer-events: none; }
   .bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
   .script-tool { position: relative; z-index: 1; width: 100%; max-width: 1128px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: 20px; }
@@ -194,6 +196,7 @@ const l = (en: string, translated: string) => vi ? translated : en;
   .preset-chip:focus-visible { outline: 2px solid var(--accent-strong); outline-offset: 2px; }
   .editor-field input { width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid var(--grey-20); border-radius: 8px; color: var(--black); background: var(--control-surface); font: 12.5px/1.5 var(--font-mono); }
   .editor-field textarea { width: 100%; min-height: 196px; padding: 12px; border: 1px solid var(--grey-20); border-radius: 8px; color: var(--black); background: var(--control-surface); font: 12px/1.6 var(--font-mono); resize: vertical; }
+  #guard-target { min-height: 162px; }
   .field-hint { margin: 0; color: var(--grey); font-size: 12px; line-height: 1.5; }
   .scan-button, .action-button { min-height: 38px; padding: 8px 14px; border: 1px solid var(--grey-20); border-radius: 8px; color: var(--black); background: var(--white); cursor: pointer; font-size: 12px; font-weight: 600; transition: background .18s ease, border-color .18s ease, transform .12s ease; }
   .scan-button { align-self: flex-start; border-color: var(--accent); color: var(--white); background: var(--accent); }
@@ -204,7 +207,27 @@ const l = (en: string, translated: string) => vi ? translated : en;
   .action-button:disabled { color: var(--disabled-text); background: var(--disabled-surface); border-color: var(--grey-20); cursor: not-allowed; }
   .action-button:focus-visible, .scan-button:focus-visible, .sample-switch button:focus-visible, .editor-field textarea:focus-visible, .editor-field input:focus-visible, .network-field select:focus-visible, .saved-scripts button:focus-visible, .result-tabs button:focus-visible { outline: 2px solid var(--accent-strong); outline-offset: 2px; }
   :global(.script-row button:focus-visible), :global(.evidence-copy:focus-visible) { outline: 2px solid var(--accent-strong); outline-offset: 2px; }
-  .tool-result { display: flex; flex-direction: column; align-items: stretch; }
+  .tool-result { display: flex; flex-direction: column; align-items: stretch; height: 760px; max-height: 760px; overflow: hidden; }
+  .result-head, .result-title, .result-period, .result-tabs { flex: none; }
+  .result-scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+    padding-right: 6px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--grey-20) transparent;
+  }
+  .result-scroll::-webkit-scrollbar { width: 6px; }
+  .result-scroll::-webkit-scrollbar-track { background: transparent; }
+  .result-scroll::-webkit-scrollbar-thumb { background: var(--grey-20); border-radius: 999px; }
+  .result-scroll::-webkit-scrollbar-thumb:hover { background: var(--grey); }
   .result-head { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
   .result-state { padding: 4px 10px; border: 1px solid var(--grey-20); border-radius: 999px; color: var(--grey); font-size: 11px; font-weight: 600; white-space: nowrap; }
   .result-state[data-state="ready"] { color: var(--badge-ok-fg); border-color: var(--badge-ok-border); background: var(--badge-ok-bg); }
@@ -284,7 +307,7 @@ const l = (en: string, translated: string) => vi ? translated : en;
   .result-tabs { display: flex; gap: 4px; width: 100%; margin: 10px 0 12px; padding: 4px; border: 1px solid var(--grey-20); border-radius: 10px; background: var(--surface); }
   .result-tabs button { flex: 1; min-height: 34px; padding: 5px 8px; border-radius: 7px; color: var(--grey); font-size: 11.5px; font-weight: 600; transition: color .18s ease, background .18s ease; }
   .result-tabs button[aria-selected="true"] { color: var(--accent-strong); background: var(--white); box-shadow: 0 2px 8px rgba(24, 61, 101, .12); }
-  .result-json { max-height: 360px; overflow: auto; padding: 12px; border: 1px solid var(--grey-20); border-radius: 9px; color: var(--black); background: var(--surface); font: 11px/1.5 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+  .result-json { padding: 12px; border: 1px solid var(--grey-20); border-radius: 9px; color: var(--black); background: var(--surface); font: 11px/1.5 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; overflow-x: auto; overflow-y: visible; }
   .session-history { display: grid; gap: 8px; }
   .history-panel { width: 100%; }
   .history-panel h3 { margin: 16px 0 8px; font-size: 12px; }
@@ -335,11 +358,13 @@ const l = (en: string, translated: string) => vi ? translated : en;
   .stat .t-eyebrow { font-size: 12px; }
 
   @media (max-width: 1199.98px) {
-    .product { min-height: 520px; padding: 22px; }
+    .product { min-height: 804px; padding: 22px; }
     .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
   @media (max-width: 959.98px) {
+    .product { min-height: auto; }
     .script-tool { grid-template-columns: 1fr; gap: 14px; }
+    .tool-result { height: 640px; max-height: 75vh; }
   }
   @media (max-width: 809.98px) {
     .hero { padding: 44px 16px 60px; gap: 32px; }
@@ -347,6 +372,7 @@ const l = (en: string, translated: string) => vi ? translated : en;
     .hero-title, .side { align-items: flex-start; text-align: left; width: 100%; }
     .product { min-height: auto; padding: 14px; border-radius: 16px; }
     .tool-inputs, .tool-result { padding: 16px; }
+    .tool-result { height: 580px; max-height: 74vh; }
     .tool-inputs { gap: 13px; }
     .sample-switch.mode-switch { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .result-breakdown :global(div), :global(.evidence-row) { grid-template-columns: 1fr; row-gap: 4px; }

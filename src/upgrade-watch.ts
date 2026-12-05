@@ -146,6 +146,7 @@ export function bindUpgradeWatch() {
   const breakdown = document.querySelector<HTMLElement>('#result-breakdown')
   const evidence = document.querySelector<HTMLElement>('#result-evidence')
   const scripts = document.querySelector<HTMLElement>('#result-scripts')
+  const resultScroll = document.querySelector<HTMLElement>('#result-scroll')
   const addressInput = document.querySelector<HTMLInputElement>('#wallet-address')
   const networkInput = document.querySelector<HTMLSelectElement>('#network-select')
   const submitButton = document.querySelector<HTMLButtonElement>('#inspect-submit')
@@ -213,6 +214,7 @@ export function bindUpgradeWatch() {
   }
   const updateReport = (report: Record<string, any> | null) => {
     lastReport = report
+    if (report && resultScroll) resultScroll.scrollTop = 0
     if (jsonPanel) jsonPanel.textContent = report ? JSON.stringify(report, null, 2) : l('No report yet.', 'Chưa có báo cáo.')
     if (copyReport) copyReport.disabled = !report
     if (copyMarkdown) copyMarkdown.disabled = !report
@@ -299,6 +301,7 @@ export function bindUpgradeWatch() {
   const showError = (message: string) => {
     updateReport(null)
     renderGuardCard(null)
+    if (resultScroll) resultScroll.scrollTop = 0
     title.textContent = l('Could not complete the lookup', 'Không thể hoàn tất tra cứu')
     summary.textContent = localizedMessage(message)
     status.textContent = l('No conclusion was made. Check the input or try again when the chain provider is available.', 'Chưa có kết luận. Kiểm tra dữ liệu nhập hoặc thử lại khi nhà cung cấp chain hoạt động.')
@@ -885,6 +888,7 @@ export function bindUpgradeWatch() {
   const resultTabs = [...document.querySelectorAll<HTMLButtonElement>('[data-result-tab]')]
   const selectResultTab = (button: HTMLButtonElement) => {
     const target = button.dataset.resultTab
+    if (resultScroll) resultScroll.scrollTop = 0
     resultTabs.forEach(tab => { tab.setAttribute('aria-selected', String(tab === button)); tab.tabIndex = tab === button ? 0 : -1 })
     document.querySelectorAll<HTMLElement>('[data-result-panel]').forEach(panel => { panel.hidden = panel.dataset.resultPanel !== target })
   }
