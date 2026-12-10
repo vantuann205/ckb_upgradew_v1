@@ -8,7 +8,7 @@
 
 **A read-only inspection prototype for understanding how CKB scripts reference code, who controls the referenced code cell, and what on-chain replacement history can be verified.**
 
-> **Live demo:** [ckbupgrade.up.railway.app](https://ckbupgrade.up.railway.app/)
+> **Live demo:** [ckbwatch.dpaii.id.vn](https://ckbwatch.dpaii.id.vn/)
 
 ## What it does
 
