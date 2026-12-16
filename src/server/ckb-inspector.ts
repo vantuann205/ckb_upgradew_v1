@@ -14,24 +14,81 @@ const ADDRESS_CELL_LIMIT = 500
 const TYPE_ID_CELL_LIMIT = 2_000
 const HISTORY_LIMIT = 25
 const HISTORY_RPC_LIMIT = 100
-const NETWORKS = {
+const RPC_TIMEOUT_MS = Math.max(1_500, Number(process.env.CKB_RPC_TIMEOUT_MS) || 5_500)
+
+function uniqueUrls(candidates: Array<string | undefined>): string[] {
+  const seen = new Set<string>()
+  const out: string[] = []
+  for (const raw of candidates) {
+    const trimmed = raw?.trim()
+    if (!trimmed || seen.has(trimmed)) continue
+    seen.add(trimmed)
+    out.push(trimmed)
+  }
+  return out
+}
+
+const NETWORKS: Record<Network, { rpcUrls: string[]; indexerUrls: string[] }> = {
   mainnet: {
-    rpc: process.env.CKB_MAINNET_RPC_URL || 'https://mainnet.ckb.dev/',
-    indexer: process.env.CKB_MAINNET_INDEXER_URL || 'https://mainnet.ckb.dev/',
-    client: () => ccc.ClientPublicMainnet.open(),
+    rpcUrls: uniqueUrls([
+      process.env.CKB_MAINNET_RPC_URL,
+      process.env.CKB_MAINNET_RPC_FALLBACK_URL,
+      'https://mainnet.ckbapp.dev/',
+      'https://mainnet.ckb.dev/',
+    ]),
+    indexerUrls: uniqueUrls([
+      process.env.CKB_MAINNET_INDEXER_URL,
+      process.env.CKB_MAINNET_INDEXER_FALLBACK_URL,
+      'https://mainnet.ckbapp.dev/',
+      'https://mainnet.ckb.dev/',
+    ]),
   },
   testnet: {
-    rpc: process.env.CKB_TESTNET_RPC_URL || 'https://testnet.ckb.dev/',
-    indexer: process.env.CKB_TESTNET_INDEXER_URL || 'https://testnet.ckb.dev/',
-    client: () => ccc.ClientPublicTestnet.open(),
+    rpcUrls: uniqueUrls([
+      process.env.CKB_TESTNET_RPC_URL,
+      process.env.CKB_TESTNET_RPC_FALLBACK_URL,
+      'https://testnet.ckbapp.dev/',
+      'https://testnet.ckb.dev/',
+    ]),
+    indexerUrls: uniqueUrls([
+      process.env.CKB_TESTNET_INDEXER_URL,
+      process.env.CKB_TESTNET_INDEXER_FALLBACK_URL,
+      'https://testnet.ckbapp.dev/',
+      'https://testnet.ckb.dev/',
+    ]),
   },
-} satisfies Record<Network, { rpc: string; indexer: string; client: () => ccc.Owner<ccc.Client> }>
+}
+
+const clientCache = new Map<Network, ccc.Client>()
+function clientForNetwork(network: Network): ccc.Client {
+  let client = clientCache.get(network)
+  if (!client) {
+    client = network === 'mainnet' ? new ccc.ClientPublicMainnet() : new ccc.ClientPublicTestnet()
+    clientCache.set(network, client)
+  }
+  return client
+}
+
+const preferredEndpoint = new Map<string, string>()
+
+/**
+ * Reset sticky RPC endpoint selection (useful in isolated tests).
+ */
+export function resetPreferredEndpoints() {
+  preferredEndpoint.clear()
+}
 
 export async function providerHealth(network: Network, fetcher: RpcFetch = fetch) {
   const started = Date.now()
-  const tip = await rpc<{ block_number: string; block_hash: string }>(NETWORKS[network].indexer, 'get_indexer_tip', [], fetcher)
+  const { result: tip, endpoint } = await rpcWithEndpoint<{ block_number: string; block_hash: string }>(
+    NETWORKS[network].indexerUrls,
+    `${network}:indexer`,
+    'get_indexer_tip',
+    [],
+    fetcher,
+  )
   if (!tip?.block_number) throw new InspectError('The CKB indexer did not return a tip.', 502)
-  const url = new URL(NETWORKS[network].indexer)
+  const url = new URL(endpoint)
   return { network, block_number: tip.block_number, block_hash: tip.block_hash, latency_ms: Date.now() - started, provider: url.origin }
 }
 
@@ -57,14 +114,14 @@ function getNetwork(network: unknown): Network {
   return network
 }
 
-async function rpc<T>(url: string, method: string, params: unknown[], fetcher: RpcFetch): Promise<T> {
+async function rpcSingle<T>(url: string, method: string, params: unknown[], fetcher: RpcFetch): Promise<T> {
   let response: Response
   try {
     response = await fetcher(url, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ id: 1, jsonrpc: '2.0', method, params }),
-      signal: AbortSignal.timeout(12_000),
+      signal: AbortSignal.timeout(RPC_TIMEOUT_MS),
     })
   } catch {
     throw new InspectError('The CKB data provider did not respond. Try again shortly.', 503)
@@ -76,8 +133,43 @@ async function rpc<T>(url: string, method: string, params: unknown[], fetcher: R
   return payload.result as T
 }
 
+function orderedEndpoints(urls: string[], stickyKey: string): string[] {
+  const sticky = preferredEndpoint.get(stickyKey)
+  if (!sticky || !urls.includes(sticky)) return urls
+  return [sticky, ...urls.filter((u) => u !== sticky)]
+}
+
+async function rpcWithEndpoint<T>(
+  urls: string[],
+  stickyKey: string,
+  method: string,
+  params: unknown[],
+  fetcher: RpcFetch,
+): Promise<{ result: T; endpoint: string }> {
+  const candidates = orderedEndpoints(urls, stickyKey)
+  let lastError: unknown = null
+  for (const endpoint of candidates) {
+    try {
+      const result = await rpcSingle<T>(endpoint, method, params, fetcher)
+      preferredEndpoint.set(stickyKey, endpoint)
+      return { result, endpoint }
+    } catch (error) {
+      lastError = error
+    }
+  }
+  throw lastError instanceof InspectError
+    ? lastError
+    : new InspectError('The CKB data provider did not respond. Try again shortly.', 503)
+}
+
+async function rpc<T>(urls: string[], stickyKey: string, method: string, params: unknown[], fetcher: RpcFetch): Promise<T> {
+  const { result } = await rpcWithEndpoint<T>(urls, stickyKey, method, params, fetcher)
+  return result
+}
+
 async function cellsForScript(
-  endpoint: string,
+  endpoints: string[],
+  stickyKey: string,
   script: Json,
   scriptType: 'lock' | 'type',
   mode: 'exact' | 'prefix',
@@ -89,7 +181,7 @@ async function cellsForScript(
   let cursor: string | undefined
   do {
     const limit = Math.min(PAGE_LIMIT, maximum - cells.length)
-    const page = await rpc<{ objects: Json[]; last_cursor: string }>(endpoint, 'get_cells', [
+    const page = await rpc<{ objects: Json[]; last_cursor: string }>(endpoints, stickyKey, 'get_cells', [
       { script, script_type: scriptType, script_search_mode: mode, with_data: false },
       order, `0x${limit.toString(16)}`, ...(cursor ? [cursor] : []),
     ], fetcher)
@@ -137,22 +229,21 @@ export async function scanAddress(input: { address: unknown; network: unknown },
   const network = getNetwork(input.network)
   if (typeof input.address !== 'string' || input.address.length > 200) throw new InspectError('Enter a valid CKB address.')
   const config = NETWORKS[network]
-  const owner = config.client()
+  const client = clientForNetwork(network)
   let lock: Script
   try {
-    const address = await ccc.Address.fromString(input.address.trim(), owner.value)
+    const address = await ccc.Address.fromString(input.address.trim(), client)
     lock = parseScript({ code_hash: address.script.codeHash, hash_type: address.script.hashType, args: address.script.args })
   } catch (error) {
     if (error instanceof InspectError) throw error
     throw new InspectError('This address is invalid or belongs to the other network.')
-  } finally {
-    await owner.dispose()
   }
 
   const searchKey = { script: lock, script_type: 'lock', script_search_mode: 'exact' }
+  const indexerKey = `${network}:indexer`
   const [found, capacity] = await Promise.all([
-    cellsForScript(config.indexer, lock, 'lock', 'exact', ADDRESS_CELL_LIMIT, fetcher),
-    rpc<{ capacity: string; block_hash: string; block_number: string } | null>(config.indexer, 'get_cells_capacity', [searchKey], fetcher),
+    cellsForScript(config.indexerUrls, indexerKey, lock, 'lock', 'exact', ADDRESS_CELL_LIMIT, fetcher),
+    rpc<{ capacity: string; block_hash: string; block_number: string } | null>(config.indexerUrls, indexerKey, 'get_cells_capacity', [searchKey], fetcher),
   ])
   const scripts = toCellGroup(found.cells, (cell) => cell.output.type, network)
   const locks = toCellGroup(found.cells, (cell) => cell.output.lock, network)
@@ -173,7 +264,7 @@ export async function scanAddress(input: { address: unknown; network: unknown },
 }
 
 async function readTransaction(network: Network, hash: string, fetcher: RpcFetch) {
-  const result = await rpc<Json>(NETWORKS[network].rpc, 'get_transaction', [hash], fetcher)
+  const result = await rpc<Json>(NETWORKS[network].rpcUrls, `${network}:rpc`, 'get_transaction', [hash], fetcher)
   if (!result?.transaction || result.tx_status?.status !== 'committed') return null
   return result
 }
@@ -306,18 +397,44 @@ async function resolveFromHintTransaction(
     return { matchedType: null, matchedFixedBytes: null, outPoint }
   }
 
+  const findMatches = async (type: Script) => {
+    const found = await cellsForScript(NETWORKS[network].indexerUrls, `${network}:indexer`, type, 'type', 'exact', 5, fetcher, 'desc')
+    return { typeMatchCells: found.cells, fixedBinaryBytes: null as number | null, fixedOutPoint: null as Json | null }
+  }
+
   for (let i = 0; i < outputs.length; i++) {
     const res = checkCell(outputs[i], outputsData[i], { tx_hash: hintTxHash, index: `0x${i.toString(16)}` })
-    if (res.matchedType) {
-      const found = await cellsForScript(NETWORKS[network].indexer, res.matchedType, 'type', 'exact', 5, fetcher, 'desc')
-      return { typeMatchCells: found.cells, fixedBinaryBytes: null, fixedOutPoint: null }
-    }
+    if (res.matchedType) return findMatches(res.matchedType)
     if (res.matchedFixedBytes !== null) {
       return { typeMatchCells: null, fixedBinaryBytes: res.matchedFixedBytes, fixedOutPoint: res.outPoint }
     }
   }
 
   const cellDeps: Json[] = Array.isArray(tx.cell_deps) ? tx.cell_deps.slice(0, 32) : []
+  // Wave 1: prefetch all direct dep transactions concurrently
+  await Promise.all(
+    cellDeps
+      .map((dep) => dep?.out_point?.tx_hash)
+      .filter((h): h is string => typeof h === 'string')
+      .map((h) => fetchTx(h).catch(() => null)),
+  )
+
+  // Wave 2: unpack all dep_group inner hashes and prefetch concurrently
+  const innerGroupHashes: string[] = []
+  for (const dep of cellDeps) {
+    const op = dep?.out_point
+    if (!op?.tx_hash || dep.dep_type !== 'dep_group') continue
+    const depTx = await fetchTx(op.tx_hash)
+    const idx = Number(BigInt(op.index ?? '0x0'))
+    const depData = depTx?.transaction?.outputs_data?.[idx]
+    if (typeof depData === 'string') {
+      for (const inner of unpackDepGroupOutPoints(depData).slice(0, 16)) {
+        innerGroupHashes.push(inner.tx_hash)
+      }
+    }
+  }
+  await Promise.all(innerGroupHashes.map((h) => fetchTx(h).catch(() => null)))
+
   for (const dep of cellDeps) {
     const op = dep?.out_point
     if (!op?.tx_hash) continue
@@ -333,10 +450,7 @@ async function resolveFromHintTransaction(
         const innerTx = await fetchTx(inner.tx_hash)
         const innerIdx = Number(BigInt(inner.index))
         const res = checkCell(innerTx?.transaction?.outputs?.[innerIdx], innerTx?.transaction?.outputs_data?.[innerIdx], inner)
-        if (res.matchedType) {
-          const found = await cellsForScript(NETWORKS[network].indexer, res.matchedType, 'type', 'exact', 5, fetcher, 'desc')
-          return { typeMatchCells: found.cells, fixedBinaryBytes: null, fixedOutPoint: null }
-        }
+        if (res.matchedType) return findMatches(res.matchedType)
         if (res.matchedFixedBytes !== null) {
           return { typeMatchCells: null, fixedBinaryBytes: res.matchedFixedBytes, fixedOutPoint: res.outPoint }
         }
@@ -345,10 +459,7 @@ async function resolveFromHintTransaction(
     }
 
     const res = checkCell(depOut, depData, op)
-    if (res.matchedType) {
-      const found = await cellsForScript(NETWORKS[network].indexer, res.matchedType, 'type', 'exact', 5, fetcher, 'desc')
-      return { typeMatchCells: found.cells, fixedBinaryBytes: null, fixedOutPoint: null }
-    }
+    if (res.matchedType) return findMatches(res.matchedType)
     if (res.matchedFixedBytes !== null) {
       return { typeMatchCells: null, fixedBinaryBytes: res.matchedFixedBytes, fixedOutPoint: res.outPoint }
     }
@@ -386,31 +497,34 @@ export async function analyzeScript(input: { script: unknown; network: unknown; 
   }
 
   const config = NETWORKS[network]
+  const indexerKey = `${network}:indexer`
   let resolutionMethod: 'tx-hint' | 'known-type-id' | 'type-id-scan' = 'type-id-scan'
-  let indexed: { cells: Json[]; truncated: boolean }
-  let matches: Json[]
 
   const hintResolved = hintTxHash ? await resolveFromHintTransaction(network, script, hintTxHash, fetcher) : null
-  if (hintResolved?.typeMatchCells && hintResolved.typeMatchCells.length > 0) {
-    resolutionMethod = 'tx-hint'
-    indexed = { cells: hintResolved.typeMatchCells, truncated: false }
-    matches = hintResolved.typeMatchCells
-  } else if (knownScript?.type_id_script) {
-    resolutionMethod = 'known-type-id'
-    indexed = await cellsForScript(config.indexer, knownScript.type_id_script, 'type', 'exact', 5, fetcher, 'desc')
-    matches = indexed.cells.filter((cell) => {
-      const type = toScript(cell.output.type)
-      return type && scriptHash(type) === script.code_hash
-    })
-  } else {
+  const cellsPromise = (() => {
+    if (hintResolved?.typeMatchCells && hintResolved.typeMatchCells.length > 0) {
+      resolutionMethod = 'tx-hint'
+      return Promise.resolve({ cells: hintResolved.typeMatchCells, truncated: false })
+    }
+    if (knownScript?.type_id_script) {
+      resolutionMethod = 'known-type-id'
+      return cellsForScript(config.indexerUrls, indexerKey, knownScript.type_id_script, 'type', 'exact', 5, fetcher, 'desc')
+    }
     const typeIdScript = { code_hash: TYPE_ID_CODE_HASH, hash_type: 'type', args: '0x' }
-    indexed = await cellsForScript(config.indexer, typeIdScript, 'type', 'prefix', TYPE_ID_CELL_LIMIT, fetcher, 'desc')
-    matches = indexed.cells.filter((cell) => {
-      const type = toScript(cell.output.type)
-      return type && scriptHash(type) === script.code_hash
-    })
-  }
-  const indexerTip = await rpc<{ block_number: string; block_hash: string }>(config.indexer, 'get_indexer_tip', [], fetcher).catch(() => null)
+    return cellsForScript(config.indexerUrls, indexerKey, typeIdScript, 'type', 'prefix', TYPE_ID_CELL_LIMIT, fetcher, 'desc')
+  })()
+
+  const [indexed, indexerTip] = await Promise.all([
+    cellsPromise,
+    rpc<{ block_number: string; block_hash: string }>(config.indexerUrls, indexerKey, 'get_indexer_tip', [], fetcher).catch(() => null),
+  ])
+
+  const matches = hintResolved?.typeMatchCells && hintResolved.typeMatchCells.length > 0
+    ? hintResolved.typeMatchCells
+    : indexed.cells.filter((cell) => {
+        const type = toScript(cell.output.type)
+        return type && scriptHash(type) === script.code_hash
+      })
   if (matches.length > 1) return {
     kind: 'script' as const,
     network,
@@ -493,7 +607,7 @@ export async function inspectTransaction(input: { tx_hash: unknown; network: unk
     const key = hash.toLowerCase()
     const hit = txCache.get(key)
     if (hit) return hit
-    const p = rpc<Json | null>(NETWORKS[network].rpc, 'get_transaction', [key], fetcher)
+    const p = rpc<Json | null>(NETWORKS[network].rpcUrls, `${network}:rpc`, 'get_transaction', [key], fetcher)
       .then((res) => (res?.transaction ? res : null))
     txCache.set(key, p)
     return p
@@ -533,7 +647,43 @@ export async function inspectTransaction(input: { tx_hash: unknown; network: unk
     })
   }
 
-  for (const dep of rawCellDeps.slice(0, TX_MAX_DEPS)) {
+  const depSlice = rawCellDeps.slice(0, TX_MAX_DEPS)
+  const inputTxHashes: string[] = []
+  const seenInputHashes = new Set<string>()
+  for (const inp of rawInputs) {
+    const h = inp?.previous_output?.tx_hash?.toLowerCase()
+    if (!h || h === `0x${'0'.repeat(64)}` || seenInputHashes.has(h)) continue
+    seenInputHashes.add(h)
+    inputTxHashes.push(h)
+  }
+  const truncatedInputs = inputTxHashes.length > TX_MAX_INPUT_TXS
+
+  // Wave 1: fetch all cell_deps transactions and input previous transactions concurrently
+  await Promise.all([
+    ...depSlice
+      .map((d) => d?.out_point?.tx_hash)
+      .filter((h): h is string => typeof h === 'string')
+      .map((h) => fetchAnyTx(h).catch(() => null)),
+    ...inputTxHashes.slice(0, TX_MAX_INPUT_TXS).map((h) => fetchAnyTx(h).catch(() => null)),
+  ])
+
+  // Wave 2: unpack dep_group cells and fetch all inner code dep transactions concurrently
+  const depGroupInnerHashes: string[] = []
+  for (const dep of depSlice) {
+    const op = dep?.out_point
+    if (!op?.tx_hash || dep.dep_type !== 'dep_group') continue
+    const depTx = await fetchAnyTx(op.tx_hash)
+    const idx = Number(BigInt(op.index ?? '0x0'))
+    const depData = depTx?.transaction?.outputs_data?.[idx]
+    if (typeof depData === 'string') {
+      for (const inner of unpackDepGroupOutPoints(depData).slice(0, 16)) {
+        depGroupInnerHashes.push(inner.tx_hash)
+      }
+    }
+  }
+  await Promise.all(depGroupInnerHashes.map((h) => fetchAnyTx(h).catch(() => null)))
+
+  for (const dep of depSlice) {
     const op = dep?.out_point
     if (!op?.tx_hash) continue
     const depTx = await fetchAnyTx(op.tx_hash)
@@ -557,17 +707,6 @@ export async function inspectTransaction(input: { tx_hash: unknown; network: unk
     if (resolvedDeps.length >= TX_MAX_DEPS) { truncatedDeps = true; break }
     pushCodeDep(depOut, depData, op, String(dep.dep_type ?? 'code'), null)
   }
-
-  const inputTxHashes: string[] = []
-  const seenInputHashes = new Set<string>()
-  for (const inp of rawInputs) {
-    const h = inp?.previous_output?.tx_hash?.toLowerCase()
-    if (!h || h === `0x${'0'.repeat(64)}` || seenInputHashes.has(h)) continue
-    seenInputHashes.add(h)
-    inputTxHashes.push(h)
-  }
-  const truncatedInputs = inputTxHashes.length > TX_MAX_INPUT_TXS
-  await Promise.all(inputTxHashes.slice(0, TX_MAX_INPUT_TXS).map((h) => fetchAnyTx(h).catch(() => null)))
 
   const depByTypeHash = new Map<string, Json>()
   const depByDataHash = new Map<string, Json>()
