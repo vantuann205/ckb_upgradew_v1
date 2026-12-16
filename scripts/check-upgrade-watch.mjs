@@ -5,6 +5,8 @@ import {
   InspectError,
   inspectTransaction,
   parseScript,
+  providerHealth,
+  resetPreferredEndpoints,
   scanAddress,
 } from '../src/server/ckb-inspector.ts'
 import { checkCkbScript as checkBrowserScript, sampleImmutableScript, sampleTypeScript } from '../src/upgrade-watch.ts'
@@ -583,6 +585,33 @@ assert.equal(customLock.authority_mode, 'unknown')
   assert.equal(detectInspectInput('{"code_hash":"0x"}').kind, 'script')
   assert.equal(detectInspectInput('hello').kind, 'invalid')
   assert.equal(GUARD_DEMO_SCENARIOS.length, 5)
+  for (const scenario of GUARD_DEMO_SCENARIOS) {
+    const detected = detectInspectInput(scenario.input_text)
+    assert.ok(detected.kind === 'address' || detected.kind === 'tx' || detected.kind === 'script')
+    assert.equal(/0x(?:2{64}|9{64})/.test(scenario.input_text), false)
+  }
+
+  // Multi-endpoint RPC failover & sticky promotion
+  resetPreferredEndpoints()
+  const triedUrls = []
+  const healthFailover = await providerHealth('mainnet', async (url) => {
+    triedUrls.push(String(url))
+    if (String(url).includes('ckbapp.dev')) {
+      return new Response('gateway timeout', { status: 503 })
+    }
+    return Response.json({ id: 1, jsonrpc: '2.0', result: { block_number: '0x1234', block_hash: txHash } })
+  })
+  assert.equal(triedUrls.length, 2)
+  assert.match(triedUrls[0], /ckbapp\.dev/)
+  assert.match(triedUrls[1], /mainnet\.ckb\.dev/)
+  assert.equal(healthFailover.provider, 'https://mainnet.ckb.dev')
+  const stickyCallUrls = []
+  await providerHealth('mainnet', async (url) => {
+    stickyCallUrls.push(String(url))
+    return Response.json({ id: 1, jsonrpc: '2.0', result: { block_number: '0x1235', block_hash: txHash } })
+  })
+  assert.deepEqual(stickyCallUrls, ['https://mainnet.ckb.dev/'])
+  resetPreferredEndpoints()
 
   // Watchlist snapshots & diff + Markdown export
   const snapA = extractSnapshot(report, '2026-12-05T07:00:00Z')

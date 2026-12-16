@@ -46,7 +46,7 @@ export const sampleTypeScript = JSON.stringify({
 }, null, 2)
 
 export const sampleImmutableScript = JSON.stringify({
-  code_hash: `0x${'2'.repeat(64)}`,
+  code_hash: '0x4a4dce1df3dffff7f8b2cd7dff7303df3b6150c9788cb75dcf6747247132b9f5',
   hash_type: 'data1',
   args: '0x',
 }, null, 2)
@@ -185,7 +185,6 @@ export function bindUpgradeWatch() {
   type InspectMode = 'guard' | 'script' | 'tx' | 'address'
   let mode: InspectMode = 'guard'
   let guardPolicy: GuardPolicy = 'smart'
-  let simulatedGuardDiff: { kind: 'code-upgraded'; summary_en: string; summary_vi: string } | null = null
   let lastScript: CkbScript | null = null
   let busy = false
   let saved = readSavedScripts()
@@ -258,7 +257,7 @@ export function bindUpgradeWatch() {
     if (report.kind === 'script') {
       const savedHit = saved.find((s) => s.network === report.network && JSON.stringify(s.script) === JSON.stringify(report.script))
       const liveSnap = extractSnapshot(report)
-      const diff = simulatedGuardDiff ?? (savedHit?.snapshot && liveSnap ? diffSnapshots(savedHit.snapshot, liveSnap) : null)
+      const diff = savedHit?.snapshot && liveSnap ? diffSnapshots(savedHit.snapshot, liveSnap) : null
       return evaluateScriptGuard({ ...(report as GuardScriptInput), diff }, guardPolicy)
     }
     if (report.kind === 'address') return evaluateAddressGuard(report as any, guardPolicy)
@@ -649,56 +648,16 @@ export function bindUpgradeWatch() {
     guardPresetButtons.forEach((item) => item.setAttribute('aria-pressed', String(item === button)))
     guardTargetInput.value = preset.input_text
     networkInput.value = preset.network
-    simulatedGuardDiff = preset.simulated_diff
-      ? { kind: preset.simulated_diff.kind, summary_en: preset.simulated_diff.summary_en, summary_vi: preset.simulated_diff.summary_vi }
-      : null
-    if (preset.simulated_diff) {
-      const parsed = checkCkbScript(preset.input_text).script
-      const simReport: Record<string, any> = {
-        kind: 'script',
-        network: preset.network,
-        script: parsed,
-        reference: 'type',
-        known_script: null,
-        vm_info: describeVmReference('type'),
-        current_data_hash: preset.simulated_diff.current_data_hash,
-        summary: preset.simulated_diff.summary_en,
-        simulated_demo: true,
-        code_cell: null,
-        history: { versions: [], complete: false, reason: 'Simulated TOFU scenario.' },
-      }
-      lastScript = parsed
-      updateReport(simReport)
-      renderGuardCard(computeGuardForReport(simReport))
-      title.textContent = l('Simulated TOFU silent-upgrade alert', 'Mô phỏng cảnh báo nâng cấp ngầm (TOFU)')
-      summary.textContent = vi ? preset.simulated_diff.summary_vi : preset.simulated_diff.summary_en
-      breakdown.replaceChildren()
-      evidence.replaceChildren()
-      scripts.replaceChildren()
-      addDetail(l('Mode', 'Chế độ'), l('Simulated TOFU demo', 'Mô phỏng TOFU'))
-      addDetail('Code hash', parsed.code_hash)
-      addEvidence(l('Previous pinned hash', 'Hash đã ghim trước'), preset.simulated_diff.previous_data_hash)
-      addEvidence(l('New observed hash', 'Hash mới phát hiện'), preset.simulated_diff.current_data_hash)
-      breakdown.hidden = false
-      evidence.hidden = false
-      scripts.hidden = true
-      status.textContent = l('Simulated Trust-On-First-Use alert: CCC Guard flags silent code swaps before signing.', 'Mô phỏng cảnh báo TOFU: CCC Guard chặn cảnh báo khi code đổi ngầm trước lúc ký.')
-      status.dataset.state = 'error'
-      setState(l('TOFU Alert', 'Cảnh báo TOFU'), 'error')
-      saveButton.disabled = false
-      return
-    }
     form.requestSubmit()
   }))
   guardTargetInput?.addEventListener('input', () => {
-    simulatedGuardDiff = null
     guardPresetButtons.forEach((item) => item.setAttribute('aria-pressed', 'false'))
   })
   saveButton.addEventListener('click', () => {
     if (!lastScript) return
     const net = networkInput.value as SavedScript['network']
     const existing = saved.find((item) => item.network === net && JSON.stringify(item.script) === JSON.stringify(lastScript))
-    const snapshot = lastReport && !lastReport.simulated_demo ? extractSnapshot(lastReport) : null
+    const snapshot = lastReport ? extractSnapshot(lastReport) : null
     const next: SavedScript = {
       script: lastScript,
       network: net,
@@ -715,11 +674,9 @@ export function bindUpgradeWatch() {
       status.dataset.state = 'error'
       return
     }
-    status.textContent = lastReport?.simulated_demo
-      ? l('Saved script to watchlist (simulated TOFU demo has no live chain snapshot).', 'Đã lưu script vào watchlist (bản mô phỏng TOFU chưa ghim snapshot chain thật).')
-      : existing
-        ? l('Snapshot updated in local watchlist.', 'Đã cập nhật mốc snapshot trong watchlist.')
-        : l('Saved & pinned locally. Re-check anytime to detect code or lock changes.', 'Đã lưu & ghim snapshot cục bộ. Kiểm tra lại bất cứ lúc nào để phát hiện đổi code/lock.')
+    status.textContent = existing
+      ? l('Snapshot updated in local watchlist.', 'Đã cập nhật mốc snapshot trong watchlist.')
+      : l('Saved & pinned locally. Re-check anytime to detect code or lock changes.', 'Đã lưu & ghim snapshot cục bộ. Kiểm tra lại bất cứ lúc nào để phát hiện đổi code/lock.')
   })
 
   form.addEventListener('submit', async (event) => {
