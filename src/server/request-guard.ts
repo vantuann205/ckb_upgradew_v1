@@ -39,8 +39,8 @@ export async function cachedLookup<T>(key: string, lookup: () => Promise<T>, now
 }
 
 export function requestIdentity(request: Request) {
-  // Trust proxy headers when explicit env opt-in or Railway edge proxy is active.
-  const trustProxy = process.env.TRUST_PROXY_IP === 'true' || Boolean(process.env.RAILWAY_ENVIRONMENT)
+  // Trust proxy headers when explicit env opt-in or Vercel/Railway edge proxy is active.
+  const trustProxy = process.env.TRUST_PROXY_IP === 'true' || Boolean(process.env.RAILWAY_ENVIRONMENT) || Boolean(process.env.VERCEL)
   const ip = trustProxy
     ? request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown'
     : 'shared'

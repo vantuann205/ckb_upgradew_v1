@@ -56,7 +56,7 @@ CKB_RPC_TIMEOUT_MS
 
 Provider rate limits and availability can affect results. Address scans return at most 500 cells, Type ID searches inspect at most 2,000 live Type ID cells, and history follows at most 25 versions or 100 transaction lookups. A capped result does not prove that no other match exists.
 
-The API exposes `GET /api/health?network=mainnet|testnet` plus `POST /api/analyze`, `POST /api/scan`, and `POST /api/tx`. Lookup responses are cached (with in-flight coalescing) for 60 seconds and rate limited per identity (60 req/min). Set `TRUST_PROXY_IP=true` only behind a trusted proxy that overwrites `X-Forwarded-For`; otherwise the limit is shared by all visitors on an app instance (or uses `X-Forwarded-For` automatically when `RAILWAY_ENVIRONMENT` is set).
+The API exposes `GET /api/health?network=mainnet|testnet` plus `POST /api/analyze`, `POST /api/scan`, and `POST /api/tx`. Lookup responses are cached (with in-flight coalescing) for 60 seconds and rate limited per identity (60 req/min). Set `TRUST_PROXY_IP=true` only behind a trusted proxy that overwrites `X-Forwarded-For`; otherwise the limit is shared by all visitors on an app instance (or uses `X-Forwarded-For` automatically when `VERCEL` or `RAILWAY_ENVIRONMENT` is set).
 
 ## Project status
 
