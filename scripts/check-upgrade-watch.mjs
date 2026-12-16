@@ -1,3 +1,4 @@
+import fs from 'node:fs'
 import assert from 'node:assert/strict'
 import { ccc } from '@ckb-ccc/ccc'
 import {
@@ -584,12 +585,17 @@ assert.equal(customLock.authority_mode, 'unknown')
   assert.equal(detectInspectInput(`0x${'a'.repeat(64)}`).kind, 'tx')
   assert.equal(detectInspectInput('{"code_hash":"0x"}').kind, 'script')
   assert.equal(detectInspectInput('hello').kind, 'invalid')
-  assert.equal(GUARD_DEMO_SCENARIOS.length, 5)
+  assert.equal(GUARD_DEMO_SCENARIOS.length, 6)
   for (const scenario of GUARD_DEMO_SCENARIOS) {
     const detected = detectInspectInput(scenario.input_text)
     assert.ok(detected.kind === 'address' || detected.kind === 'tx' || detected.kind === 'script')
     assert.equal(/0x(?:2{64}|9{64})/.test(scenario.input_text), false)
   }
+
+  const baselineRaw = JSON.parse(fs.readFileSync(new URL('../evidence/testnet-pudge/watchlist-baseline.json', import.meta.url), 'utf8'))
+  const validatedBaseline = normalizeSaved(baselineRaw)
+  assert.equal(validatedBaseline.length, 2)
+  assert.equal(validatedBaseline.every((entry) => entry.network === 'testnet' && Boolean(entry.snapshot?.data_hash)), true)
 
   // Multi-endpoint RPC failover & sticky promotion
   resetPreferredEndpoints()

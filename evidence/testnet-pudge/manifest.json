@@ -1,0 +1,107 @@
+{
+  "network": "testnet",
+  "generated_at": "2026-12-16T08:38:44.669Z",
+  "deployer_address": "ckt1qzda0cr08m85hc8jlnfp3zer7xulejywt49kt2rr0vthywaa50xwsqvwg2cen8extgq8s5puft8vf40px3f599cytcyd8",
+  "burn_address_label": "Secp256k1 all-zero args burn lock (unspendable)",
+  "burn_lock": {
+    "code_hash": "0x9bd7e06f3ecf4be0f2fcd2188b23f1b9fcc88e5d4b65a8637b17723bbda3cce8",
+    "hash_type": "type",
+    "args": "0x0000000000000000000000000000000000000000"
+  },
+  "binaries": {
+    "v1": {
+      "file": "evidence/testnet-pudge/artifacts/cell-policy-v1.bc",
+      "bytes": 1518,
+      "data_hash": "0xcfb6c424e1608a99ecd3dc8bb78c1c56beb3729fe612498864ab92073171197d"
+    },
+    "v2": {
+      "file": "evidence/testnet-pudge/artifacts/cell-policy-v2.bc",
+      "bytes": 1782,
+      "data_hash": "0x1da4e3a310260ce0e06535727401df323a4d0e391d7b540c76e2660796e2b211"
+    }
+  },
+  "frozen_lifecycle": {
+    "description": "Deploy Type ID v1 -> upgrade bytecode data_hash to v2 -> burn code cell lock to zero-args lock (3 on-chain versions)",
+    "consumer_script": {
+      "code_hash": "0x8492b59efa582773151c0e5126a5386240a5604c9479fe0c75ad066194594ca3",
+      "hash_type": "type",
+      "args": "0x"
+    },
+    "type_id_script": {
+      "code_hash": "0x00000000000000000000000000000000000000000000000000545950455f4944",
+      "hash_type": "type",
+      "args": "0xc80ad2a2377a822fdbe9e7065a766ab089454e00e0731a1c2f3f3da7ec1b68e1"
+    },
+    "transactions": [
+      {
+        "step": 1,
+        "action": "deploy_v1",
+        "tx_hash": "0x9de4be374dfcc58d9dfda753ee632d359dca45752410ccca7122547a9cdf2588",
+        "out_point": "0x9de4be374dfcc58d9dfda753ee632d359dca45752410ccca7122547a9cdf2588:0",
+        "block_number": "0x1651eed",
+        "data_hash": "0xcfb6c424e1608a99ecd3dc8bb78c1c56beb3729fe612498864ab92073171197d",
+        "lock_mode": "single-sig",
+        "explorer": "https://pudge.explorer.nervos.org/transaction/0x9de4be374dfcc58d9dfda753ee632d359dca45752410ccca7122547a9cdf2588"
+      },
+      {
+        "step": 2,
+        "action": "upgrade_v2",
+        "tx_hash": "0x93d1edcabcc283a8cf753656984db09140a0da17a0b74ef1383d3572c0951206",
+        "out_point": "0x93d1edcabcc283a8cf753656984db09140a0da17a0b74ef1383d3572c0951206:0",
+        "block_number": "0x1651ef2",
+        "data_hash": "0x1da4e3a310260ce0e06535727401df323a4d0e391d7b540c76e2660796e2b211",
+        "lock_mode": "single-sig",
+        "explorer": "https://pudge.explorer.nervos.org/transaction/0x93d1edcabcc283a8cf753656984db09140a0da17a0b74ef1383d3572c0951206"
+      },
+      {
+        "step": 3,
+        "action": "burn_lock_v3",
+        "tx_hash": "0x286c57053e0748ffb6b313242013531351758afb5ac1cae1fd734c73111ac97e",
+        "out_point": "0x286c57053e0748ffb6b313242013531351758afb5ac1cae1fd734c73111ac97e:0",
+        "block_number": "0x1651ef8",
+        "data_hash": "0x1da4e3a310260ce0e06535727401df323a4d0e391d7b540c76e2660796e2b211",
+        "lock_mode": "frozen",
+        "explorer": "https://pudge.explorer.nervos.org/transaction/0x286c57053e0748ffb6b313242013531351758afb5ac1cae1fd734c73111ac97e"
+      }
+    ],
+    "final_authority_mode": "frozen",
+    "final_version_count": 3
+  },
+  "active_upgrade_lifecycle": {
+    "description": "Deploy Type ID v1 -> upgrade bytecode data_hash to v2 under single-sig lock (2 on-chain versions)",
+    "consumer_script": {
+      "code_hash": "0x06315cfa4a5d4e6463119fa412246e903386394bc397ef0e6446d76d4af02e10",
+      "hash_type": "type",
+      "args": "0x"
+    },
+    "type_id_script": {
+      "code_hash": "0x00000000000000000000000000000000000000000000000000545950455f4944",
+      "hash_type": "type",
+      "args": "0xa4473d34dd536b3b45675b1f66960654b5652295964ba4ebfc3c644a34878cfc"
+    },
+    "transactions": [
+      {
+        "step": 1,
+        "action": "deploy_v1",
+        "tx_hash": "0x0616a50b60cde803a707be0e474ad926710686e3b0790aa9735775beb970a2de",
+        "out_point": "0x0616a50b60cde803a707be0e474ad926710686e3b0790aa9735775beb970a2de:0",
+        "block_number": "0x1651efc",
+        "data_hash": "0xcfb6c424e1608a99ecd3dc8bb78c1c56beb3729fe612498864ab92073171197d",
+        "lock_mode": "single-sig",
+        "explorer": "https://pudge.explorer.nervos.org/transaction/0x0616a50b60cde803a707be0e474ad926710686e3b0790aa9735775beb970a2de"
+      },
+      {
+        "step": 2,
+        "action": "upgrade_v2",
+        "tx_hash": "0xb2d82b70b1988534de99368b1498d2a182d3a8faad1b096cfe0a9d759e91a0fa",
+        "out_point": "0xb2d82b70b1988534de99368b1498d2a182d3a8faad1b096cfe0a9d759e91a0fa:0",
+        "block_number": "0x1651f01",
+        "data_hash": "0x1da4e3a310260ce0e06535727401df323a4d0e391d7b540c76e2660796e2b211",
+        "lock_mode": "single-sig",
+        "explorer": "https://pudge.explorer.nervos.org/transaction/0xb2d82b70b1988534de99368b1498d2a182d3a8faad1b096cfe0a9d759e91a0fa"
+      }
+    ],
+    "final_authority_mode": "single-sig",
+    "final_version_count": 2
+  }
+}

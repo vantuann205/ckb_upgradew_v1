@@ -1,0 +1,40 @@
+[
+  {
+    "script": {
+      "code_hash": "0x06315cfa4a5d4e6463119fa412246e903386394bc397ef0e6446d76d4af02e10",
+      "hash_type": "type",
+      "args": "0x"
+    },
+    "network": "testnet",
+    "tag": "upgradeable-evidence",
+    "note": "Pinned at v1 (expected live diff: Code upgraded!)",
+    "snapshot": {
+      "data_hash": "0xcfb6c424e1608a99ecd3dc8bb78c1c56beb3729fe612498864ab92073171197d",
+      "out_point": "0x0616a50b60cde803a707be0e474ad926710686e3b0790aa9735775beb970a2de:0",
+      "lock_hash": "0x7de82d61a7eb2ec82b0dc653e558ba120efcbfbb44dac87c12972d05bf250653",
+      "lock_label": "Secp256k1 single-signature",
+      "block_number": "0x1651efc",
+      "version_count": 1,
+      "checked_at": "2026-12-16T08:38:08.391Z"
+    }
+  },
+  {
+    "script": {
+      "code_hash": "0x8492b59efa582773151c0e5126a5386240a5604c9479fe0c75ad066194594ca3",
+      "hash_type": "type",
+      "args": "0x"
+    },
+    "network": "testnet",
+    "tag": "review",
+    "note": "Pinned at v2 pre-burn (expected live diff: Authority changed! to frozen burn lock)",
+    "snapshot": {
+      "data_hash": "0x1da4e3a310260ce0e06535727401df323a4d0e391d7b540c76e2660796e2b211",
+      "out_point": "0x93d1edcabcc283a8cf753656984db09140a0da17a0b74ef1383d3572c0951206:0",
+      "lock_hash": "0x7de82d61a7eb2ec82b0dc653e558ba120efcbfbb44dac87c12972d05bf250653",
+      "lock_label": "Secp256k1 single-signature",
+      "block_number": "0x1651ef2",
+      "version_count": 2,
+      "checked_at": "2026-12-16T08:37:08.176Z"
+    }
+  }
+]

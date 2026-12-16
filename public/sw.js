@@ -1,4 +1,4 @@
-const SHELL = 'ckb-upgrade-watch-shell-v6'
+const SHELL = 'ckb-upgrade-watch-shell-v7'
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(SHELL).then(cache => cache.addAll(['/', '/vi/', '/offline.html', '/manifest.webmanifest', '/shelter-mark.svg'])))
   self.skipWaiting()

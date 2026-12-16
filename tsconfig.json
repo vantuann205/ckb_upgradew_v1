@@ -6,6 +6,7 @@
   ],
   "exclude": [
     "dist",
-    "next"
+    "next",
+    "evidence"
   ]
 }

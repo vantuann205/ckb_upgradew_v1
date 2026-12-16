@@ -406,7 +406,7 @@ export function detectInspectInput(raw: string): DetectedInput {
 }
 
 export type GuardDemoScenario = {
-  id: 'standard-joyid' | 'mainnet-xudt-tx' | 'mainnet-wallet' | 'custom-type-id' | 'risky-always-success'
+  id: 'standard-joyid' | 'mainnet-xudt-tx' | 'mainnet-wallet' | 'custom-type-id' | 'risky-always-success' | 'testnet-pudge-lifecycle'
   label_en: string
   label_vi: string
   network: 'mainnet' | 'testnet'
@@ -458,6 +458,17 @@ export const GUARD_DEMO_SCENARIOS: GuardDemoScenario[] = [
     input_text: JSON.stringify({
       code_hash: '0x3b521cc4b552f109d092d8cc468a8048acb53c5952dbe769d2b2f9cf6e47f7f1',
       hash_type: 'data1',
+      args: '0x',
+    }, null, 2),
+  },
+  {
+    id: 'testnet-pudge-lifecycle',
+    label_en: 'Sample: Testnet Lifecycle',
+    label_vi: 'Mẫu: Vòng đời Testnet',
+    network: 'testnet',
+    input_text: JSON.stringify({
+      code_hash: '0x8492b59efa582773151c0e5126a5386240a5604c9479fe0c75ad066194594ca3',
+      hash_type: 'type',
       args: '0x',
     }, null, 2),
   },

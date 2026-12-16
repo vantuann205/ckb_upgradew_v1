@@ -38,6 +38,13 @@ npm test
 npm run build
 ```
 
+## How to Verify (Live Testnet Pudge Evidence)
+
+Real Type ID upgrade and lock-burn vectors are deployed on **CKB Testnet (Pudge)** with full source contracts (`cell-policy-v1.ts` -> `cell-policy-v2.ts`), compiled bytecode binaries, and transaction links in [`evidence/testnet-pudge/`](./evidence/testnet-pudge/README.md):
+
+1. Click **`Sample: Testnet Lifecycle`** in the live web app ([ckbwatch.dpaii.id.vn](https://ckbwatch.dpaii.id.vn/)) to inspect Contract `0x8492b59e…` (`type`), showing **3 verified on-chain versions** (code `data_hash` upgraded from `0xcfb6c4…` to `0x1da4e3…`, then code cell lock burned to `0x0000…0000` Secp256k1 zero-args lock).
+2. Under **Watchlist**, click **`Import JSON`** and load [`evidence/testnet-pudge/watchlist-baseline.json`](./evidence/testnet-pudge/watchlist-baseline.json), then click **`Check all`** to verify live **`Code upgraded!`** and **`Authority changed!`** diff alerts against Pudge Testnet.
+
 ## Configuration
 
 The app automatically tries public `ckbapp.dev` and `ckb.dev` RPC and indexer endpoints with automatic failover (`CKB_RPC_TIMEOUT_MS` defaults to `5500` ms per attempt). Set these optional server environment variables to override endpoints or timeouts:
