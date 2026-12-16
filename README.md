@@ -1,5 +1,6 @@
 # CKB Upgrade Watch
 
+![CI](https://github.com/vantuann205/ckb_upgradew_v1/actions/workflows/ci.yml/badge.svg)
 ![GitHub stars](https://img.shields.io/github/stars/vantuann205/ckb_upgradew_v1?style=for-the-badge&logo=github)
 ![GitHub forks](https://img.shields.io/github/forks/vantuann205/ckb_upgradew_v1?style=for-the-badge&logo=github)
 ![GitHub issues](https://img.shields.io/github/issues/vantuann205/ckb_upgradew_v1?style=for-the-badge)
@@ -23,7 +24,7 @@ The app queries the selected public CKB RPC and indexer through server API route
 
 ## Run locally
 
-Requirements: Node.js 22.23.4 or newer. Run the commands below from the `ckb-upgradew_v1` directory.
+Requirements: Node.js 22.23.4 or newer. Run the commands below from the `ckb_upgradew_v1` directory.
 
 ```sh
 npm ci
@@ -39,13 +40,18 @@ npm run build
 
 ## Configuration
 
-The app uses public `ckb.dev` RPC and indexer endpoints by default. Set these optional server environment variables to use other providers:
+The app automatically tries public `ckbapp.dev` and `ckb.dev` RPC and indexer endpoints with automatic failover (`CKB_RPC_TIMEOUT_MS` defaults to `5500` ms per attempt). Set these optional server environment variables to override endpoints or timeouts:
 
 ```text
 CKB_MAINNET_RPC_URL
+CKB_MAINNET_RPC_FALLBACK_URL
 CKB_MAINNET_INDEXER_URL
+CKB_MAINNET_INDEXER_FALLBACK_URL
 CKB_TESTNET_RPC_URL
+CKB_TESTNET_RPC_FALLBACK_URL
 CKB_TESTNET_INDEXER_URL
+CKB_TESTNET_INDEXER_FALLBACK_URL
+CKB_RPC_TIMEOUT_MS
 ```
 
 Provider rate limits and availability can affect results. Address scans return at most 500 cells, Type ID searches inspect at most 2,000 live Type ID cells, and history follows at most 25 versions or 100 transaction lookups. A capped result does not prove that no other match exists.
@@ -55,6 +61,10 @@ The API exposes `GET /api/health?network=mainnet|testnet` plus `POST /api/analyz
 ## Project status
 
 V3 + Pre-Sign Guard Preview is a read-only inspection prototype. Chain analysis is bounded and read-only. Watchlist tags and CCC Guard simulation tiers are investigation aids, not automatic risk verdicts, wallet extensions, or security audits.
+
+## License
+
+Application and CKB inspection source code is released under the [MIT License](./LICENSE).
 
 The landing page retains the prior Lapse-derived composition and CKB mark. See [LICENSE-LAPSE.txt](./LICENSE-LAPSE.txt) and [LICENSES-THIRD-PARTY.txt](./LICENSES-THIRD-PARTY.txt) for the retained template and third-party asset licenses.
 
