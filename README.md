@@ -64,9 +64,7 @@ V3 + Pre-Sign Guard Preview is a read-only inspection prototype. Chain analysis 
 
 ## License
 
-Application and CKB inspection source code is released under the [MIT License](./LICENSE).
-
-The landing page retains the prior Lapse-derived composition and CKB mark. See [LICENSE-LAPSE.txt](./LICENSE-LAPSE.txt) and [LICENSES-THIRD-PARTY.txt](./LICENSES-THIRD-PARTY.txt) for the retained template and third-party asset licenses.
+Released under the [MIT License](./LICENSE).
 
 ## References
 
